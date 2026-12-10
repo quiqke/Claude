@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Сечь 1648</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='16' fill='%232a58c0'/%3E%3Crect y='16' width='32' height='16' fill='%23f4c430'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="vignette"></div>
+
+  <div id="top">
+    <div class="res-group">
+      <div class="res"><i id="ri-food"></i><span id="res-food">0</span></div>
+      <div class="res"><i id="ri-wood"></i><span id="res-wood">0</span></div>
+      <div class="res"><i id="ri-gold"></i><span id="res-gold">0</span></div>
+      <div class="res"><i id="ri-iron"></i><span id="res-iron">0</span></div>
+      <div class="res pop" title="Население / лимит"><i id="ri-pop"></i><span id="res-pop">0/0</span></div>
+    </div>
+    <div class="crest"><span>Сечь</span><b>1648</b></div>
+    <div class="right-group">
+      <div class="res timer" title="Время битвы"><i id="ri-timer"></i><span id="timer">00:00</span></div>
+      <button class="tbtn" id="btn-sound" title="Звук [M]"></button>
+      <button class="tbtn" id="btn-pause" title="Пауза [P]"></button>
+    </div>
+  </div>
+
+  <div id="msgs"></div>
+  <div id="paused">ПАУЗА</div>
+  <div id="fps"></div>
+
+  <div id="bottom">
+    <div class="frame mm-frame"><canvas id="minimap" width="256" height="256"></canvas></div>
+    <div class="frame info-frame"><div id="info" class="parchment"></div></div>
+    <div class="frame cmd-frame"><div id="cmds"></div></div>
+  </div>
+
+  <div id="selbox"></div>
+  <div id="tip"></div>
+
+  <div id="screen">
+    <div class="card">
+      <div class="banner-top"></div>
+      <h1>Сечь <span>1648</span></h1>
+      <p class="sub">Весна 1648 года. За рекой встало лагерем Коронное войско. Отстройте Сечь, соберите полки и сожгите вражескую Ратушу с казармами — пока враг не пришёл за вашим Куренём.</p>
+      <div class="controls">
+        <div><kbd>ЛКМ</kbd> / рамка — выбрать · двойной клик — всех такого типа</div>
+        <div><kbd>ПКМ</kbd> — идти, атаковать, добывать · протяните ПКМ — задать фронт</div>
+        <div><kbd>A</kbd> + <kbd>ЛКМ</kbd> — атака в движении · <kbd>H</kbd> — стой</div>
+        <div><kbd>1</kbd> шеренга · <kbd>2</kbd> каре · <kbd>3</kbd> свободный строй</div>
+        <div><kbd>WASD</kbd> / стрелки / средняя кнопка — камера · колесо — зум</div>
+        <div><kbd>Shift</kbd>+клик по найму — пачка из 5 · <kbd>P</kbd> пауза · <kbd>M</kbd> звук</div>
+      </div>
+      <button id="start">До бою!</button>
+    </div>
+  </div>
+
+  <div id="end">
+    <div class="card">
+      <h1>Победа</h1>
+      <p class="sub"></p>
+      <div class="st"></div>
+      <button id="again">Новая битва</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
