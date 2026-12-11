@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#05070b" />
+<title>Breach Protocol: Black Ledger</title>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vig"></div><div id="flashfx"></div>
+
+<div id="hud" class="hidden">
+  <div id="squad"></div>
+  <div id="obj">
+    <div class="oh">MISSION 01 // PIER 14</div>
+    <div class="orow" id="o1"><i></i><span>Eliminate hostiles</span><b id="o1v">0/6</b></div>
+    <div class="orow" id="o2"><i></i><span>Secure CONSORTIUM MANIFEST</span><b id="o2v"></b></div>
+    <div class="obar hidden" id="obar"><div></div></div>
+  </div>
+  <div id="tr"><button id="bMute" aria-label="Mute"></button><button id="bPause" aria-label="Pause"></button></div>
+  <div id="mode">PLANNING</div>
+  <div id="radio"></div>
+  <div id="toast"></div>
+  <div id="bar">
+    <button id="bAll"><b>ALL</b><i>TAB</i></button>
+    <button id="bBreach"><b>BREACH</b><i>E</i></button>
+    <button id="bFlash"><b>FLASH</b><i>Q</i><em id="flashN">4</em></button>
+    <button id="bExec" class="exec"><b id="execT">EXECUTE</b><i>SPACE</i></button>
+  </div>
+</div>
+
+<div id="menu">
+  <div class="glass">
+    <div class="tag"><span class="dot"></span>ENCRYPTED CHANNEL // SIGNAL 7</div>
+    <h1>BREACH PROTOCOL<span>// BLACK LEDGER</span></h1>
+    <div class="brief"><p id="b1"></p><p id="b2"></p></div>
+    <button id="deploy">DEPLOY SQUAD</button>
+    <div class="how only-mouse">Click operator, click floor to move · drag from operator to aim · <b>Q</b> flashbang · <b>E</b> breach · <b>Space</b> plan/execute</div>
+    <div class="how only-touch">Tap operator, tap floor to move · drag from operator to aim · pinch to zoom · EXECUTE to go</div>
+  </div>
+</div>
+
+<div id="end" class="hidden">
+  <div class="glass">
+    <div class="tag" id="endTag">MISSION REPORT</div>
+    <h1 id="endH">MISSION COMPLETE</h1>
+    <div id="endStats"></div>
+    <div class="btns"><button id="bRevive" class="hidden">REINFORCE (WATCH AD)</button><button id="bRetry">RETRY MISSION</button></div>
+  </div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
