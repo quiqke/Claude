@@ -8,7 +8,7 @@ export interface Rig {
   rifle: THREE.Group; muzzle: THREE.Object3D; flash: THREE.Sprite; visor?: THREE.MeshStandardMaterial;
   hitMats: THREE.MeshStandardMaterial[];
 }
-export const SCALE = 1.3;
+export const SCALE = 1.55;
 const Std = THREE.MeshStandardMaterial;
 let fab: THREE.CanvasTexture | null = null;
 let flashTex: THREE.CanvasTexture | null = null;

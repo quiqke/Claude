@@ -16,7 +16,7 @@ export function fogify<T extends THREE.Material>(m: T): T {
       vWPos = (modelMatrix * wp4).xyz;`);
     sh.fragmentShader = 'varying vec3 vWPos; uniform sampler2D uFogMap; uniform vec2 uMapSize; uniform float uLift;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
       float fv = texture2D(uFogMap, vWPos.xz / uMapSize).r;
-      gl_FragColor.rgb *= mix(0.13, 1.0, max(fv, uLift));`);
+      gl_FragColor.rgb *= mix(0.45, 1.0, max(fv, uLift));`);
   };
   m.customProgramCacheKey = () => 'fogify1';
   return m;

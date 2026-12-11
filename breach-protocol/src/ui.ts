@@ -51,7 +51,7 @@ export class UI {
     const s = g.stats, tm = `${Math.floor(s.time / 60)}:${String(Math.floor(s.time % 60)).padStart(2, '0')}`;
     const acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
     let rank = 'C'; if (win) rank = s.downed === 0 && s.time < 240 ? 'S' : s.downed === 0 ? 'A' : s.time < 420 ? 'B' : 'C'; else rank = '—';
-    $('endStats').innerHTML = `<div>Time<b>${tm}</b></div><div>Hostiles down<b>${s.kills}/6</b></div><div>Operators lost<b>${s.downed}</b></div><div>Accuracy<b>${acc}%</b></div><div>Flashbangs left<b>${g.flashes}</b></div><div>Rank<b>${rank}</b></div>`;
+    $('endStats').innerHTML = `<div>Time<b>${tm}</b></div><div>Hostiles down<b>${s.kills}/${g.enemies.length}</b></div><div>Operators lost<b>${s.downed}</b></div><div>Accuracy<b>${acc}%</b></div><div>Flashbangs left<b>${g.flashes}</b></div><div>Rank<b>${rank}</b></div>`;
     $('bRevive').classList.toggle('hidden', win || !canRevive);
     $('bRetry').textContent = win ? 'PLAY AGAIN' : 'RETRY MISSION';
   }
@@ -65,7 +65,7 @@ export class UI {
       const el = c.querySelector('.st') as HTMLElement; if (el.innerHTML !== st) el.innerHTML = st;
     });
     const left = g.hostilesLeft;
-    $('o1v').textContent = `${6 - left}/6`; $('o1').classList.toggle('done', left === 0);
+    const tot = g.enemies.length; $('o1v').textContent = `${tot - left}/${tot}`; $('o1').classList.toggle('done', left === 0);
     $('o2').classList.toggle('done', g.intelDone); $('o2v').textContent = g.intelDone ? 'DONE' : '';
     const ob = $('obar'); ob.classList.toggle('hidden', !(g.intelProgress > 0 && !g.intelDone)); (ob.firstElementChild as HTMLElement).style.width = g.intelProgress * 100 + '%';
     $('flashN').textContent = String(g.flashes);

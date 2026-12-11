@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Level, buildLevel, W, H, Door } from './level';
 import { findPath, nearestFree, V2 } from './path';
 import { FX } from './fx';
-import { createHuman, poseRig, Rig, Pose } from './models';
+import { createHuman, poseRig, Rig, Pose, SCALE } from './models';
 import { sfx } from './audio';
 import { fogU } from './fog';
 
@@ -59,11 +59,11 @@ export class Game {
   private tmp = new THREE.Vector3();
   private noisy: THREE.Mesh | null = null;
 
-  constructor(public scene: THREE.Scene) {
+  constructor(public scene: THREE.Scene, lowGfx = false) {
     this.fogTex = new THREE.DataTexture(this.fogData, W, H, THREE.RedFormat, THREE.UnsignedByteType);
     this.fogTex.minFilter = this.fogTex.magFilter = THREE.LinearFilter; this.fogTex.needsUpdate = true;
-    fogU.uFogMap.value = this.fogTex;
-    this.level = buildLevel(scene);
+    fogU.uFogMap.value = this.fogTex; fogU.uMapSize.value.set(W, H);
+    this.level = buildLevel(scene, lowGfx);
     this.fx = new FX(scene);
     const names = ['ALPHA', 'BRAVO'];
     this.level.opSpawns.forEach((s, i) => { const u = new Unit(i, 0, names[i], s, i); this.addUnit(u); this.ops.push(u); this.makeGear(u); });
@@ -75,11 +75,12 @@ export class Game {
 
   private addUnit(u: Unit) {
     this.units.push(u);
-    u.bar.position.y = 2.75;
+    u.bar.position.y = 3.25;
+    u.rig.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.userData.mat = m.material; });
     const bg = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.14), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.65, depthTest: false }));
     const fg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.09), new THREE.MeshBasicMaterial({ color: u.team === 0 ? 0x3ae0ff : 0xff4a3a, depthTest: false }));
     bg.renderOrder = 20; fg.renderOrder = 21; fg.position.z = 0.002; u.barFg = fg; u.bar.add(bg, fg); u.holder.add(u.bar);
-    u.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.markS[0], depthTest: false, transparent: true })); u.mark.scale.setScalar(0.7); u.mark.position.y = 3.3; u.mark.renderOrder = 22; u.mark.visible = false; u.holder.add(u.mark);
+    u.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.markS[0], depthTest: false, transparent: true })); u.mark.scale.setScalar(0.7); u.mark.position.y = 3.85; u.mark.renderOrder = 22; u.mark.visible = false; u.holder.add(u.mark);
     u.holder.position.set(u.x, 0, u.z); this.scene.add(u.holder);
   }
 
@@ -92,10 +93,10 @@ export class Game {
       fragmentShader: 'varying float vT; varying vec3 vN; void main(){ float a=pow(1.0-vT,1.4)*0.13; gl_FragColor=vec4(vec3(0.75,0.9,1.0)*a*1.6, a); }',
     }));
     cone.renderOrder = 6; this.scene.add(cone);
-    const laser = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 0.15, 0.15), transparent: true, opacity: 0.9 }));
+    const laser = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.024, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 0.15, 0.15), transparent: true, opacity: 0.9 }));
     this.scene.add(laser);
     const dm = document.createElement('canvas'); dm.width = dm.height = 32; const dx = dm.getContext('2d')!; const gr = dx.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,60,60,0.9)'); gr.addColorStop(1, 'rgba(255,0,0,0)'); dx.fillStyle = gr; dx.fillRect(0, 0, 32, 32);
-    const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(dm), color: new THREE.Color(5, 0.6, 0.6), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); dot.scale.setScalar(0.34); this.scene.add(dot);
+    const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(dm), color: new THREE.Color(5, 0.6, 0.6), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); dot.scale.setScalar(0.46); this.scene.add(dot);
     u.gear = { spot, cone, laser, dot };
   }
 
@@ -164,8 +165,9 @@ export class Game {
 
   // ---------------- queries ----------------
   cellVisible(x: number, z: number) { return this.tgt[this.level.idx(x, z)] >= 0.55; }
-  private chest(u: Unit) { return u.crouch > 0.5 ? 1.0 : 1.45; }
-  private muzzleY(u: Unit) { return (1.35 - 0.38 * u.crouch) * 1.3; }
+  private chest(u: Unit) { return (u.crouch > 0.5 ? 0.8 : 1.12) * SCALE; }
+  private muzzleY(u: Unit) { return (1.35 - 0.38 * u.crouch) * SCALE; }
+  private reach = 0.88 * SCALE;
   private coverMul(t: Unit, sx: number, sz: number) {
     const dx = sx - t.x, dz = sz - t.z, dl = Math.hypot(dx, dz) || 1;
     if (dl < 2) return 1;
@@ -182,7 +184,7 @@ export class Game {
 
   // ---------------- combat ----------------
   private shoot(u: Unit, t: Unit) {
-    const L = this.level, my = this.muzzleY(u), sx = u.x + Math.sin(u.ang) * 1.15, sz = u.z + Math.cos(u.ang) * 1.15;
+    const L = this.level, my = this.muzzleY(u), sx = u.x + Math.sin(u.ang) * this.reach, sz = u.z + Math.cos(u.ang) * this.reach;
     const d = Math.hypot(t.x - u.x, t.z - u.z);
     let p = Math.max(0.22, Math.min(0.92, 0.9 - 0.028 * d)) * (u.team === 0 ? 1 : 0.78);
     p *= this.coverMul(t, u.x, u.z);
@@ -229,7 +231,7 @@ export class Game {
     t.alive = false; t.hp = 0; t.path = []; t.target = null; t.action = null; t.burst = 0; t.deathT = 0;
     if (t.gear) { t.gear.spot.intensity = 0; t.gear.cone.visible = false; t.gear.laser.visible = false; t.gear.dot.visible = false; }
     this.fx.puff(t.x, 0.5, t.z, 3, 1, 0.3, 0.45, 0.6, 1.2);
-    if (t.team === 1) { this.stats.kills++; this.radio(`Tango down. ${6 - this.stats.kills} remaining.`.replace(' 0 remaining.', ' Area clear.'), 'good', from?.name ?? 'CMD'); }
+    if (t.team === 1) { this.stats.kills++; this.radio(`Tango down. ${this.enemies.length - this.stats.kills} remaining.`.replace(' 0 remaining.', ' Area clear.'), 'good', from?.name ?? 'CMD'); }
     else { this.stats.downed++; this.radio(`${t.name} is down!`, 'warn', 'CMD'); sfx.alarm(); }
     this.sel = this.sel.filter((u) => u.alive);
     if (!this.sel.length) { const o = this.ops.find((x) => x.alive); if (o) this.sel = [o]; }
@@ -299,7 +301,7 @@ export class Game {
     u.vx = (dx / d) * speed; u.vz = (dz / d) * speed; u.x = nx; u.z = nz; return true;
   }
   private resolveWalls(u: Unit) {
-    const L = this.level, r = 0.33;
+    const L = this.level, r = 0.36;
     for (let k = 0; k < 2; k++) for (let iz = Math.floor(u.z) - 1; iz <= Math.floor(u.z) + 1; iz++) for (let ix = Math.floor(u.x) - 1; ix <= Math.floor(u.x) + 1; ix++) {
       if (!L.hard(ix, iz)) continue;
       const cx = Math.max(ix, Math.min(ix + 1, u.x)), cz = Math.max(iz, Math.min(iz + 1, u.z)); let dx = u.x - cx, dz = u.z - cz; const d = Math.hypot(dx, dz);
@@ -309,7 +311,7 @@ export class Game {
   private separate() {
     for (let i = 0; i < this.units.length; i++) { const a = this.units[i]; if (!a.alive) continue;
       for (let j = i + 1; j < this.units.length; j++) { const b = this.units[j]; if (!b.alive) continue;
-        const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 0.7 && d > 1e-4) { const k = (0.7 - d) * 0.5 / d; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; } } }
+        const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 0.8 && d > 1e-4) { const k = (0.8 - d) * 0.5 / d; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; } } }
   }
   private turn(u: Unit, want: number, rate: number, dt: number) { u.ang += clampStep(angDiff(u.ang, want), rate * dt); }
   private fireLogic(u: Unit, t: Unit, dt: number, burst: number, interval: number, gap: number) {
@@ -463,7 +465,7 @@ export class Game {
           this.tgt[i] = v;
         }
       }
-      for (let i = 0; i < W * H; i++) if (this.tgt[i] > 0.5 && this.explored[i] < 0.34) this.explored[i] = 0.34;
+      for (let i = 0; i < W * H; i++) if (this.tgt[i] > 0.5 && this.explored[i] < 0.55) this.explored[i] = 0.55;
     }
     const k = Math.min(1, rdt * 9);
     for (let i = 0; i < W * H; i++) { const want = Math.max(this.tgt[i], this.explored[i]); this.vis[i] += (want - this.vis[i]) * k; this.fogData[i] = Math.min(255, this.vis[i] * 255); }
@@ -473,8 +475,9 @@ export class Game {
   syncVisuals(dt: number, init: boolean) {
     const cam = this.camera;
     for (const u of this.units) {
-      const seen = u.team === 0 || this.cellVisible(u.x, u.z) || (this.vis[this.level.idx(u.x, u.z)] > 0.6);
-      u.holder.visible = seen;
+      const spotted = u.team === 0 || this.cellVisible(u.x, u.z), seen = spotted;
+      u.holder.visible = spotted || this.explored[this.level.idx(u.x, u.z)] > 0;
+      this.silhouette(u, !spotted);
       u.holder.position.set(u.x, 0, u.z); u.rig.root.rotation.y = u.ang;
       // pose
       u.moveBlend += ((u.moving ? 1 : 0) - u.moveBlend) * Math.min(1, dt * 10);
@@ -488,7 +491,7 @@ export class Game {
       u.rig.flash.visible = u.muzzleT > 0; if (u.muzzleT > 0) u.rig.flash.scale.setScalar(0.45 + rnd() * 0.4);
       // overhead bits
       if (cam) u.bar.quaternion.copy(cam.quaternion);
-      const showBar = u.alive && (u.team === 0 || u.barT > 0);
+      const showBar = u.alive && (u.team === 0 || (u.barT > 0 && spotted));
       u.bar.visible = showBar; if (showBar) { const r = Math.max(0.001, u.hp / u.maxHp); u.barFg.scale.x = r; u.barFg.position.x = -(1 - r) / 2; }
       u.mark.visible = u.team === 1 && u.alive && u.state !== 'idle' && seen; if (u.mark.visible) (u.mark.material as THREE.SpriteMaterial).map = this.markS[u.state === 'combat' ? 1 : 0];
       // operator gear
@@ -498,7 +501,7 @@ export class Game {
         g.spot.position.set(sx, my, sz); g.spot.target.position.set(sx + Math.sin(u.ang) * 7, 0, sz + Math.cos(u.ang) * 7);
         g.spot.intensity = u.stun > 0 ? 25 : 95;
         g.cone.position.set(sx, my, sz); g.cone.rotation.set(0.19, u.ang, 0, 'YXZ');
-        const mx = u.x + Math.sin(u.ang) * 1.15, mz = u.z + Math.cos(u.ang) * 1.15;
+        const mx = u.x + Math.sin(u.ang) * this.reach, mz = u.z + Math.cos(u.ang) * this.reach;
         let len = this.level.rayLen(mx, mz, u.ang, 20);
         for (const e of this.enemies) { if (!e.alive || !this.cellVisible(e.x, e.z)) continue; const dx = e.x - mx, dz = e.z - mz, f = dx * Math.sin(u.ang) + dz * Math.cos(u.ang); if (f > 0.5 && f < len) { const per = Math.abs(dx * Math.cos(u.ang) - dz * Math.sin(u.ang)); if (per < 0.42) len = f; } }
         g.laser.position.set(mx, my, mz); g.laser.rotation.set(0, u.ang, 0); g.laser.scale.z = len; g.laser.visible = u.stun <= 0;
@@ -508,6 +511,13 @@ export class Game {
     if (init) for (const u of this.units) u.rig.root.updateMatrixWorld(true);
   }
 
+  private silMat = new THREE.MeshBasicMaterial({ color: 0x07090c });
+  /** Unspotted hostiles in explored areas render as dark silhouettes. */
+  private silhouette(u: Unit, on: boolean) {
+    const key = on ? 1 : 0; if ((u.rig.root.userData.sil ?? 0) === key) return; u.rig.root.userData.sil = key;
+    u.rig.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = on ? this.silMat : m.userData.mat; });
+    u.rig.flash.visible = false;
+  }
   /** Bring downed operators back (rewarded-ad continue). */
   revive() {
     for (const o of this.ops) if (!o.alive) {
