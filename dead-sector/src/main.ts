@@ -10,7 +10,7 @@ import { Input } from './input';
 import { UI } from './ui';
 import { sfx } from './audio';
 import { CG } from './sdk/crazygames';
-import { loadSoldier } from './player';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const q = new URLSearchParams(location.search);
 const coarse = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -18,16 +18,21 @@ const canvas = document.getElementById('c') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 const dpr = q.has('dpr') ? Number(q.get('dpr')) : Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2);
 renderer.setPixelRatio(dpr); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x07090b);
 scene.fog = new THREE.Fog(0x07090b, 45, 95);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.05).texture; scene.environmentIntensity = 0.3;
-scene.add(new THREE.HemisphereLight(0x9fb4d8, 0x3a3530, 1.0));
+scene.add(new THREE.HemisphereLight(0x8aa0c4, 0x2a2420, 0.75));
 const key = new THREE.DirectionalLight(0xbcd2ff, 0.6); key.position.set(-30, 60, -20); scene.add(key);
 
-const game = new Game(scene, coarse);
+const startBtn = document.getElementById('start') as HTMLButtonElement; startBtn.disabled = true; startBtn.textContent = 'LOADING...';
+CG.loadingStart();
+const gl = new GLTFLoader();
+const [marine, mutant, blob] = await Promise.all(['models/marine.glb', 'models/mutant.glb', 'models/zombie.glb'].map((u) => gl.loadAsync(u)));
+CG.loadingStop(); startBtn.disabled = false; startBtn.textContent = 'START MISSION';
+const game = new Game(scene, coarse, { marine, mutant, blob });
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 220);
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: coarse ? 0 : 4 }));
 composer.addPass(new RenderPass(scene, camera));
@@ -69,8 +74,6 @@ function start() {
 document.getElementById('start')!.addEventListener('click', start);
 if (location.hash === '#go') { history.replaceState(null, '', location.pathname + location.search); start(); }
 void CG.init();
-CG.loadingStart();
-void loadSoldier('models/Soldier.glb').then((m) => { if (m) game.setMarine(m); CG.loadingStop(); (window as unknown as Record<string, unknown>).__glb = !!m; });
 
 let last = performance.now();
 function frame(now: number) {

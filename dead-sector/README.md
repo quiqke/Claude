@@ -9,6 +9,8 @@ Isometric twin-stick horde shooter (Alien Shooter-style). TypeScript + Vite + Th
 - Desktop: WASD, mouse aim, LMB fire, 1/2/3 or wheel, P pause, M mute. Touch: left stick move, right stick aim + auto-fire.
 - CrazyGames: `src/sdk/crazygames.ts` (gameplayStart/Stop, happyTime, rewarded-ad revive).
 
-## Models
-- Player: `public/models/Soldier.glb` (three.js examples repo; Mixamo "Vanguard" character with Idle/Walk/Run) — loaded via GLTFLoader + AnimationMixer, upper body re-aimed procedurally; falls back to a sculpted procedural marine if the file fails to load.
-- Mutants (Stalker / Spitter / Brute), weapons, crates, bio-tanks, terminal, pipes: procedural, instanced (100+ enemies at 60 FPS).
+## Models (all real rigged .glb, skeletal animation via AnimationMixer)
+- `public/models/marine.glb` — three.js examples `Soldier.glb` (Mixamo "Vanguard", Idle/Walk/Run); upper body re-aimed per frame, rifle/laser/flashlight/muzzle flash attached.
+- `public/models/mutant.glb` — Quaternius *Ultimate Space Kit* `Enemy_Large` (CC0; Idle/Walk/Run/Punch/Death/HitReact) — Stalker (dark green) and Brute (1.45×, dark red).
+- `public/models/zombie.glb` — Quaternius *Ultimate Space Kit* `Enemy_Small` (CC0; Flying_Idle/Fast_Flying/Headbutt/Death) — floating acid Spitter.
+- Enemies are cloned with `SkeletonUtils.clone`, pooled, and far ones animate at a reduced rate.

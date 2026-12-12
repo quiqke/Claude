@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { pistol, rifle, shotgun, rb } from './weapons';
 
 export type Weapon = 'pistols' | 'rifle' | 'shotgun';
@@ -47,9 +47,8 @@ function aimBone(bone: THREE.Object3D, child: THREE.Object3D, dir: THREE.Vector3
   bone.updateMatrixWorld(true);
 }
 
-export async function loadSoldier(url: string): Promise<Marine | null> {
-  try {
-    const gltf = await new GLTFLoader().loadAsync(url);
+export function buildSoldier(gltf: GLTF): Marine {
+  {
     const model = gltf.scene;
     const root = new THREE.Group(); root.rotation.order = 'YXZ';
     const holder = new THREE.Group(); holder.add(model); root.add(holder);
@@ -66,7 +65,7 @@ export async function loadSoldier(url: string): Promise<Marine | null> {
     });
     const bone = (n: string) => model.getObjectByName('mixamorig' + n)!;
     const B = { spine: bone('Spine2'), head: bone('Head'), rA: bone('RightArm'), rF: bone('RightForeArm'), rH: bone('RightHand'), rM: bone('RightHandMiddle1'), lA: bone('LeftArm'), lF: bone('LeftForeArm'), lH: bone('LeftHand'), lM: bone('LeftHandMiddle1'), lS: bone('LeftShoulder') };
-    if (Object.values(B).some((b) => !b)) return null;
+    if (Object.values(B).some((b) => !b)) throw new Error('marine.glb: unexpected skeleton');
     const mixer = new THREE.AnimationMixer(model);
     const clip = (n: string) => gltf.animations.find((a) => a.name === n)!;
     const idle = mixer.clipAction(clip('Idle')), walk = mixer.clipAction(clip('Walk')), run = mixer.clipAction(clip('Run'));
@@ -106,43 +105,6 @@ export async function loadSoldier(url: string): Promise<Marine | null> {
       },
     };
     return mk;
-  } catch (e) { console.warn('GLB marine unavailable, using procedural model', e); return null; }
+  }
 }
 
-// ---------------------------------------------------------------- procedural fallback (sculpted, smooth)
-export function createMarine(): Marine {
-  const armor = new THREE.MeshStandardMaterial({ color: 0x2f3842, roughness: 0.4, metalness: 0.6 });
-  const suit = new THREE.MeshStandardMaterial({ color: 0x1e2328, roughness: 0.85 });
-  const visor = new THREE.MeshStandardMaterial({ color: 0x062026, emissive: new THREE.Color(0x30e0ff), emissiveIntensity: 3, roughness: 0.2 });
-  const root = new THREE.Group(); root.rotation.order = 'YXZ';
-  const cap = (r: number, l: number, m: THREE.Material) => { const o = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 6, 14), m); o.position.y = -(l + 2 * r) / 2; return o; };
-  const hips = new THREE.Group(); hips.position.y = 1.15; root.add(hips);
-  const torso = new THREE.Group(); hips.add(torso);
-  const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.32, 6, 16), suit); chest.position.y = 0.38; torso.add(chest);
-  torso.add(rb(0.56, 0.5, 0.36, armor, 0, 0.42, 0.02, 0.1));
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 16), armor); head.position.y = 0.92; head.scale.set(1, 1.05, 1.12); torso.add(head);
-  torso.add(rb(0.28, 0.07, 0.08, visor, 0, 0.93, 0.19, 0.03));
-  const legs: THREE.Group[] = [];
-  for (const s of [-1, 1]) {
-    const hp = new THREE.Group(); hp.position.set(s * 0.14, -0.02, 0); hips.add(hp); hp.add(cap(0.1, 0.42, suit));
-    const kn = new THREE.Group(); kn.position.y = -0.6; hp.add(kn); kn.add(cap(0.09, 0.38, armor)); legs.push(hp, kn);
-    const sh = new THREE.Group(); sh.position.set(s * 0.36, 0.66, 0.05); sh.rotation.set(-1.35, s * -0.3, 0); torso.add(sh); sh.add(cap(0.08, 0.3, suit));
-    torso.add(rb(0.26, 0.14, 0.3, armor, s * 0.36, 0.74, 0, 0.06));
-  }
-  const G = gear(root);
-  G.guns.rifle.position.set(-0.12, 1.55, 0.35); G.guns.shotgun.position.set(-0.12, 1.55, 0.35);
-  const [L, R] = G.guns.pistols.children; L.position.set(0.22, 1.6, 0.55); R.position.set(-0.22, 1.6, 0.55);
-  G.lampG.position.set(0.3, 1.95, 0.1); G.pack.position.set(0, 1.5, -0.3);
-  root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  return {
-    root, glb: false, ...G,
-    update(_dt, weapon, speed, rel, recoil, dead, hit, phase) {
-      const mv = Math.min(1, speed / 5), fw = Math.cos(rel), sw = Math.sin(phase) * mv;
-      legs[0].rotation.x = -sw * 0.8 * fw; legs[2].rotation.x = sw * 0.8 * fw; legs[1].rotation.x = Math.max(0, Math.sin(phase + 1.7)) * mv; legs[3].rotation.x = Math.max(0, -Math.sin(phase + 1.7)) * mv;
-      for (const w of ['pistols', 'rifle', 'shotgun'] as Weapon[]) { G.guns[w].visible = weapon === w; }
-      G.guns.rifle.position.z = G.guns.shotgun.position.z = 0.35 - recoil * 0.06;
-      root.rotation.x = dead > 0 ? -1.45 * Math.min(1, dead) : 0; root.position.y = dead > 0 ? 0.2 * Math.min(1, dead) : 0;
-      armor.emissive.setRGB(hit * 1.5, hit * 0.2, hit * 0.1);
-    },
-  };
-}

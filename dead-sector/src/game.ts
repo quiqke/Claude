@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { Level, buildLevel, N, C, Cell, cellOf, Barrel, Spot } from './level';
 import { Horde, Zombie, ZT } from './horde';
 import { FX } from './fx';
-import { createMarine, Marine, Weapon } from './player';
+import { buildSoldier, Marine, Weapon } from './player';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { HordeAssets } from './horde';
 import { rifle, shotgun, rb } from './weapons';
 import { sfx } from './audio';
 import * as T from './textures';
@@ -51,12 +53,12 @@ export class Game {
   private v = new THREE.Vector3(); private barrelsQ: { t: number; b: Barrel }[] = [];
   maxAlive: number;
 
-  constructor(public scene: THREE.Scene, low: boolean) {
+  constructor(public scene: THREE.Scene, low: boolean, assets: HordeAssets & { marine: GLTF }) {
     this.level = buildLevel(scene);
-    this.horde = new Horde(scene, this.level, low ? 160 : 260);
-    this.maxAlive = low ? 85 : 140;
+    this.horde = new Horde(scene, this.level, assets);
+    this.maxAlive = low ? 42 : 72;
     this.fx = new FX(scene); this.decals = new Decals(scene, low ? 900 : 1600);
-    this.rig = createMarine(); scene.add(this.rig.root);
+    this.rig = buildSoldier(assets.marine); scene.add(this.rig.root);
     this.p.x = this.level.spawn.x; this.p.z = this.level.spawn.z; this.p.aim = -Math.PI * 0.75;
     // flashlight + soft fill around the player
     this.flashlight = new THREE.SpotLight(0xeef6ff, 90, 30, 0.52, 0.45, 1.2); this.flashlight.castShadow = true;
@@ -77,6 +79,8 @@ export class Game {
       shotgun: () => { const g = new THREE.Group(); const w = shotgun().g; w.scale.setScalar(1.9); w.rotation.z = 0.25; g.add(w); g.add(ring(0xff7030)); return g; },
     };
     for (const s of this.level.pickups) this.addPickup(s.kind, s.x, s.z, s.v ?? 0);
+    // old carnage: dried blood trails and scorch marks across the facility
+    for (let k = 0; k < 90; k++) { const x = 4 + rnd() * 112, z = 4 + rnd() * 112; if (this.level.blockedW(x, z)) continue; const sc = rnd() < 0.25; this.decals.add(x, z, sc ? 3 + rnd() * 2 : 1.2 + rnd() * 2.2, sc ? 0x060606 : rnd() < 0.85 ? 0x3a0204 : 0x2f5208, rnd() < 0.4 ? 1 : 0); }
     // sleeping hordes in every sector
     this.level.sectors.forEach((sec, si) => sec.idle.forEach((p) => { for (let k = 0; k < 3; k++) this.horde.spawn(this.pickType(si), p.x + (rnd() - 0.5) * 3, p.z + (rnd() - 0.5) * 3, false).spawnT = 1; }));
     this.horde.buildFlow(this.p.x, this.p.z);
@@ -209,7 +213,6 @@ export class Game {
       }
     }
   }
-  setMarine(m: Marine) { this.scene.remove(this.rig.root); this.rig = m; this.scene.add(m.root); }
   revive() { const P = this.p; P.alive = true; P.hp = 100; P.armor = Math.max(P.armor, 50); P.invuln = 3; this.over = null; for (const z of this.horde.list) if (z.alive && Math.hypot(z.x - P.x, z.z - P.z) < 7) this.hurtZombie(z, 999, (z.x - P.x) / 7, (z.z - P.z) / 7, 8); this.onMsg('BACK IN THE FIGHT', 'good'); }
 
   // ------------------------------------------------------------ main update
@@ -339,9 +342,9 @@ export class Game {
     if (P.recoil < 0.6) r.flash.visible = false;
     r.root.updateMatrixWorld(true);
     // flashlight from the shoulder lamp
-    r.lamp.getWorldPosition(this.v);
+    r.muzzles[this.weapon][0].getWorldPosition(this.v);
     const ax = Math.sin(P.aim), az = Math.cos(P.aim);
-    this.flashlight.position.copy(this.v); this.flashlight.target.position.set(P.x + ax * 9, 0, P.z + az * 9); this.flashlight.intensity = P.alive ? 90 : 0;
+    this.flashlight.position.copy(this.v).addScaledVector(new THREE.Vector3(ax, 0, az), -0.25); this.flashlight.target.position.set(P.x + ax * 9, 0, P.z + az * 9); this.flashlight.intensity = P.alive ? 90 : 0;
     this.fill.position.set(P.x, 3.2, P.z);
     // laser sight
     const mz = r.muzzles[this.weapon][0]; mz.getWorldPosition(this.v);
@@ -357,7 +360,7 @@ export class Game {
       for (const fi of fx) if (!this.lightPool.some((l) => l.f === fi)) { const l = free.shift(); if (!l) break; const f = this.level.fixtures[fi]; l.f = fi; l.fade = 0; l.l.position.set(f.x, f.y, f.z); l.l.color.setHex(f.color); }
     }
     for (const l of this.lightPool) { l.fade = Math.min(1, l.fade + dt * 2.5); l.l.intensity = l.f >= 0 ? this.level.fixtures[l.f].i * l.fade : 0; }
-    this.horde.render();
+    this.horde.render(dt, P.x, P.z);
     cutU.uPlayer.value.set(P.x, 0, P.z); cutU.uCamDir.value.copy(camDir);
   }
 }

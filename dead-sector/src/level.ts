@@ -94,7 +94,7 @@ export function buildLevel(scene: THREE.Scene): Level {
   // ---- materials ----
   T.reseed(21);
   const fl = T.repeat(T.grateFloor(512), N * C / 4, N * C / 4);
-  const floorM = std({ map: fl.map, normalMap: fl.normalMap, roughnessMap: fl.roughnessMap, roughness: 1, metalness: 0.3, color: 0x8a949c, normalScale: new THREE.Vector2(0.5, 0.5) });
+  const floorM = std({ map: fl.map, normalMap: fl.normalMap, roughnessMap: fl.roughnessMap, roughness: 1, metalness: 0.35, color: 0x58626b, normalScale: new THREE.Vector2(0.5, 0.5) });
   const wp = T.wallPanelHaz(512), cp = T.wallPanelHaz(512, true);
   const wallM = cutaway(std({ map: wp.map, normalMap: wp.normalMap, roughnessMap: wp.roughnessMap, roughness: 1, metalness: 0.35 }));
   const crackM = cutaway(std({ map: cp.map, normalMap: cp.normalMap, roughnessMap: cp.roughnessMap, roughness: 1, metalness: 0.3, color: 0xd8c8b8 }));
@@ -206,13 +206,15 @@ export function buildLevel(scene: THREE.Scene): Level {
   const hazT = new THREE.CanvasTexture(hazC); hazT.colorSpace = THREE.SRGBColorSpace; hazT.wrapS = THREE.RepeatWrapping; hazT.repeat.set(2, 1);
   const hazM = std({ map: hazT, roughness: 0.6, metalness: 0.3 });
   const pillarM = cutaway(std({ color: 0x4a525a, roughness: 0.45, metalness: 0.8 }));
-  const pillar = (x: number, z: number) => {
+  const conM = std({ color: 0x23282e, roughness: 0.45, metalness: 0.7 });
+  const pillar = (x: number, z: number) => { // low tactical console (replaces tall columns)
     L.cell[z * N + x] = Cell.Prop;
-    const g = new THREE.Group(); g.position.set(wx(x), 0, wx(z));
-    g.add(mesh(new RoundedBoxGeometry(1.0, WALL_H + 0.8, 1.0, 3, 0.12), pillarM, 0, (WALL_H + 0.8) / 2, 0));
-    for (const sx of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.08, WALL_H + 0.6, 0.6), darkM, sx * 0.52, (WALL_H + 0.8) / 2, 0));
-    g.add(mesh(new THREE.CylinderGeometry(0.62, 0.66, 0.6, 4, 1, true).rotateY(Math.PI / 4), hazM, 0, 0.36, 0));
-    g.add(mesh(new RoundedBoxGeometry(1.3, 0.12, 1.3, 2, 0.04), darkM, 0, 0.06, 0));
+    const g = new THREE.Group(); g.position.set(wx(x), 0, wx(z)); g.rotation.y = ((x + z) % 4) * Math.PI / 2;
+    g.add(mesh(new RoundedBoxGeometry(1.5, 0.85, 1.0, 3, 0.1), conM, 0, 0.43, 0));
+    g.add(mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.28, 6, 1, true), hazM, 0, 0.14, 0, false));
+    const top = mesh(new RoundedBoxGeometry(1.3, 0.08, 0.8, 2, 0.03), darkM, 0, 0.9, 0); top.rotation.x = -0.18; g.add(top);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.6), new THREE.MeshBasicMaterial({ map: T.screenTex(), color: new THREE.Color(0.9, 0.9, 0.9) })); scr.rotation.x = -Math.PI / 2 - 0.18; scr.position.set(0, 0.95, 0); g.add(scr);
+    g.add(mesh(new THREE.BoxGeometry(0.08, 0.05, 0.05), glowB(4, 0.4, 0.15), 0.6, 0.7, 0.51, false));
     scene.add(g);
   };
   const liquidM = new THREE.MeshStandardMaterial({ color: 0x2aff6a, emissive: new THREE.Color(0x18c040), emissiveIntensity: 1.6, transparent: true, opacity: 0.55, roughness: 0.1 });
@@ -259,11 +261,11 @@ export function buildLevel(scene: THREE.Scene): Level {
   };
   // S1 storage
   container(6, 42, 3, 1, 0); container(14, 48, 1, 3, 1); crate(6, 50); crate(7, 50); crate(6, 51); crate(17, 42); crate(12, 44, 2, 1); crate(9, 53);
-  barrel(16, 41); barrel(10, 47); barrel(18, 54); pillar(11, 43); pillar(15, 51);
+  barrel(16, 41); barrel(10, 47); barrel(18, 54); pillar(11, 43);
   terminal(8, 45, Math.PI / 2);
   pipes(42.2, 74.8, 88.4, 88.4); pipes(87.2, 111.6, 88.4, 88.4); pipes(42.2, 111.6, 101.6, 101.6); pipes(56.4, 56.4, 36.4, 77.6); pipes(9.6, 38.4, 111.6, 111.6); pipes(8.4, 8.4, 8.4, 60);
   // S2 corridor + lab
-  for (const x of [26, 32, 38, 44, 50]) { pillar(x, 44); pillar(x, 50); }
+  pillar(32, 44); pillar(46, 50);
   crate(29, 46); crate(46, 48); barrel(35, 45); barrel(48, 45); barrel(53, 49);
   rack(37, 53); rack(38, 53); rack(45, 53); rack(46, 53); crate(39, 57); barrel(47, 57);
   // S3 reactor hall: core + catwalk props
@@ -323,8 +325,8 @@ export function buildLevel(scene: THREE.Scene): Level {
     const x = wx(cx), z = wx(cz);
     scene.add(mesh(new THREE.BoxGeometry(2.2, 0.12, 0.5), darkM, x, 3.6, z, false));
     scene.add(mesh(new THREE.BoxGeometry(2.0, 0.06, 0.3), color === 0xcfe4ff ? lampBar : glowB(4, 0.4, 0.2), x, 3.53, z, false));
-    pool(x, z, 6, color, color === 0xcfe4ff ? 0.2 : 0.35);
-    L.fixtures.push({ x, z, y: 3.4, color, i: color === 0xcfe4ff ? 32 : 26 });
+    pool(x, z, 6, color, color === 0xcfe4ff ? 0.12 : 0.3);
+    L.fixtures.push({ x, z, y: 3.4, color, i: color === 0xcfe4ff ? 30 : 24 });
   };
   const grid = (x0: number, z0: number, x1: number, z1: number, step: number) => { for (let z = z0; z <= z1; z += step) for (let x = x0; x <= x1; x += step) if (L.cell[z * N + x] === Cell.Floor) fixtureAt(x, z); };
   grid(6, 42, 18, 54, 5); grid(23, 47, 55, 47, 5); grid(38, 54, 46, 54, 5); grid(30, 20, 50, 36, 6); grid(6, 6, 20, 28, 6); grid(36, 5, 54, 11, 6);
