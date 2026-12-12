@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as T from './textures';
 import { cutaway } from './cutaway';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 export const N = 60, C = 2, WALL_H = 3.0;
 export const enum Cell { Floor = 0, Wall = 1, Prop = 2, Crack = 3, Door = 4 }
@@ -101,10 +102,10 @@ export function buildLevel(scene: THREE.Scene): Level {
   const steelM = std({ color: 0x5c656e, roughness: 0.4, metalness: 0.85 });
   const darkM = std({ color: 0x20252a, roughness: 0.6, metalness: 0.6 });
   const yellowM = std({ color: 0xd4a017, roughness: 0.45, metalness: 0.3 });
-  const crateP = T.woodPlanks(256), crateM = std({ map: crateP.map, normalMap: crateP.normalMap, roughness: 0.8 });
   const contM = [0x3a5a7a, 0x7a3a2a, 0x46604a].map((c) => { const p = T.containerMetal(c, 256); return std({ map: p.map, normalMap: p.normalMap, roughnessMap: p.roughnessMap, metalness: 0.5, roughness: 1 }); });
   const barrelM = std({ color: 0xb4201a, roughness: 0.35, metalness: 0.55 });
-  const doorM = cutaway(std({ color: 0x4a525a, roughness: 0.35, metalness: 0.85 }));
+  const bd = T.blastDoorTex(); const doorM = cutaway(std({ map: bd.map, normalMap: bd.normalMap, roughnessMap: bd.roughnessMap, roughness: 1, metalness: 0.8 }));
+  const crT = [T.crateTex(0), T.crateTex(1)].map((p) => std({ map: p.map, normalMap: p.normalMap, roughnessMap: p.roughnessMap, roughness: 1, metalness: 0.7 }));
   const glowB = (r: number, g: number, b: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, cast = true) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; return o; };
   const blockProp = (x0: number, z0: number, x1: number, z1: number) => { for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) L.cell[z * N + x] = Cell.Prop; };
@@ -152,8 +153,9 @@ export function buildLevel(scene: THREE.Scene): Level {
     const half = () => {
       const g = new THREE.Group();
       const w = dd.axis === 'x' ? len / 2 : 0.5, d = dd.axis === 'x' ? 0.5 : len / 2;
-      g.add(mesh(new THREE.BoxGeometry(w, WALL_H - 0.1, d), doorM, 0, WALL_H / 2, 0));
-      for (let k = 0; k < 4; k++) g.add(mesh(new THREE.BoxGeometry(dd.axis === 'x' ? w * 0.98 : 0.56, 0.16, dd.axis === 'x' ? 0.56 : d * 0.98), k % 2 ? yellowM : darkM, 0, 0.5 + k * 0.6, 0));
+      g.add(mesh(texBox(w, WALL_H - 0.1, d, dd.axis === 'x' ? len / 2 : 0.5, WALL_H), doorM, 0, WALL_H / 2, 0));
+      g.add(mesh(new RoundedBoxGeometry(dd.axis === 'x' ? w * 0.98 : 0.62, 0.22, dd.axis === 'x' ? 0.62 : d * 0.98, 2, 0.06), darkM, 0, WALL_H - 0.2, 0));
+      g.add(mesh(new RoundedBoxGeometry(dd.axis === 'x' ? w * 0.98 : 0.62, 0.22, dd.axis === 'x' ? 0.62 : d * 0.98, 2, 0.06), darkM, 0, 0.14, 0));
       g.position.set(cx, 0, cz); scene.add(g); return g;
     };
     const a = half(), b = half();
@@ -181,8 +183,11 @@ export function buildLevel(scene: THREE.Scene): Level {
   const crate = (x: number, z: number, w = 1, d = 1, h = 1.4) => {
     blockProp(x, z, x + w - 1, z + d - 1);
     const g = new THREE.Group(); g.position.set(x * C + w * C / 2, 0, z * C + d * C / 2);
-    g.add(mesh(texBox(w * C * 0.9, h, d * C * 0.9, 1.4, 1.4), crateM, 0, h / 2, 0));
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.12, h + 0.02, 0.12), darkM, sx * w * C * 0.45, h / 2, sz * d * C * 0.45));
+    const v = (x * 7 + z * 3) % 2 as 0 | 1, W2 = w * C * 0.88, D2 = d * C * 0.88;
+    g.add(mesh(new RoundedBoxGeometry(W2, h, D2, 3, 0.1), crT[v], 0, h / 2, 0));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(mesh(new RoundedBoxGeometry(0.22, h + 0.04, 0.22, 2, 0.05), darkM, sx * (W2 / 2 - 0.06), h / 2, sz * (D2 / 2 - 0.06)));
+    g.add(mesh(new RoundedBoxGeometry(W2 * 0.6, 0.08, D2 * 0.6, 2, 0.03), steelM, 0, h + 0.02, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.12, 0.05, 0.02), glowB(v ? 0.3 : 4, v ? 4 : 2.6, v ? 1 : 0.3), 0, h * 0.82, D2 / 2 + 0.01, false));
     scene.add(g);
   };
   const container = (x: number, z: number, w: number, d: number, ci: number) => {
@@ -197,19 +202,53 @@ export function buildLevel(scene: THREE.Scene): Level {
     g.add(mesh(new THREE.BoxGeometry(0.34, 0.34, 0.02), std({ map: T.sign(['DANGER', 'FUEL'], '#e8c11a', '#1a1a1a', 64, 64), roughness: 0.6 }), 0, 0.62, 0.505));
     scene.add(g); const b: Barrel = { idx: i, x: wx(x), z: wx(z), hp: 25, alive: true, g }; L.barrels.push(b); L.barrelAt.set(i, b);
   };
+  const hazC = document.createElement('canvas'); hazC.width = 128; hazC.height = 32; { const x = hazC.getContext('2d')!; x.fillStyle = '#1c1c1c'; x.fillRect(0, 0, 128, 32); x.fillStyle = '#b8891a'; for (let k = -2; k < 10; k++) { x.beginPath(); x.moveTo(k * 16, 32); x.lineTo(k * 16 + 8, 32); x.lineTo(k * 16 + 24, 0); x.lineTo(k * 16 + 16, 0); x.fill(); } }
+  const hazT = new THREE.CanvasTexture(hazC); hazT.colorSpace = THREE.SRGBColorSpace; hazT.wrapS = THREE.RepeatWrapping; hazT.repeat.set(2, 1);
+  const hazM = std({ map: hazT, roughness: 0.6, metalness: 0.3 });
+  const pillarM = cutaway(std({ color: 0x4a525a, roughness: 0.45, metalness: 0.8 }));
   const pillar = (x: number, z: number) => {
     L.cell[z * N + x] = Cell.Prop;
-    scene.add(mesh(new THREE.BoxGeometry(1.1, WALL_H + 0.8, 1.1), cutaway(steelM.clone()), wx(x), (WALL_H + 0.8) / 2, wx(z)));
-    scene.add(mesh(new THREE.BoxGeometry(1.2, 0.8, 1.2), yellowM, wx(x), 0.4, wx(z)));
+    const g = new THREE.Group(); g.position.set(wx(x), 0, wx(z));
+    g.add(mesh(new RoundedBoxGeometry(1.0, WALL_H + 0.8, 1.0, 3, 0.12), pillarM, 0, (WALL_H + 0.8) / 2, 0));
+    for (const sx of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.08, WALL_H + 0.6, 0.6), darkM, sx * 0.52, (WALL_H + 0.8) / 2, 0));
+    g.add(mesh(new THREE.CylinderGeometry(0.62, 0.66, 0.6, 4, 1, true).rotateY(Math.PI / 4), hazM, 0, 0.36, 0));
+    g.add(mesh(new RoundedBoxGeometry(1.3, 0.12, 1.3, 2, 0.04), darkM, 0, 0.06, 0));
+    scene.add(g);
   };
-  const tube = (x: number, z: number) => { // cryo tube
+  const liquidM = new THREE.MeshStandardMaterial({ color: 0x2aff6a, emissive: new THREE.Color(0x18c040), emissiveIntensity: 1.6, transparent: true, opacity: 0.55, roughness: 0.1 });
+  const glassM = new THREE.MeshStandardMaterial({ color: 0xbff8ff, transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.3, depthWrite: false });
+  const tube = (x: number, z: number) => { // glowing bio-tank with specimen
     L.cell[z * N + x] = Cell.Prop;
     const g = new THREE.Group(); g.position.set(wx(x), 0, wx(z));
-    g.add(mesh(new THREE.CylinderGeometry(0.75, 0.8, 0.3, 16), darkM, 0, 0.15, 0));
-    g.add(mesh(new THREE.CylinderGeometry(0.6, 0.6, 2.2, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0x7fe8ff, emissive: 0x1a8aa8, emissiveIntensity: 1.4, transparent: true, opacity: 0.5, roughness: 0.1 }), 0, 1.4, 0, false));
-    g.add(mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.3, 16), darkM, 0, 2.6, 0));
-    g.add(mesh(new THREE.CapsuleGeometry(0.22, 0.8, 4, 8), std({ color: 0x5a7a60, roughness: 0.8 }), 0, 1.3, 0));
-    scene.add(g);
+    g.add(mesh(new THREE.CylinderGeometry(0.82, 0.9, 0.35, 24), darkM, 0, 0.17, 0));
+    g.add(mesh(new THREE.CylinderGeometry(0.62, 0.62, 2.0, 24), liquidM, 0, 1.35, 0, false));
+    g.add(mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.2, 24, 1, true), glassM, 0, 1.35, 0, false));
+    g.add(mesh(new THREE.CylinderGeometry(0.85, 0.8, 0.35, 24), darkM, 0, 2.6, 0));
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.4; g.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8), steelM, Math.cos(a) * 0.74, 1.35, Math.sin(a) * 0.74)); }
+    const spec = new THREE.Group(); spec.position.y = 1.3; const sm = std({ color: 0x2e3a2a, roughness: 0.7 });
+    spec.add(mesh(new THREE.CapsuleGeometry(0.2, 0.5, 4, 10), sm, 0, 0, 0, false)); spec.add(mesh(new THREE.SphereGeometry(0.15, 12, 10), sm, 0, 0.5, 0.05, false));
+    for (const s of [-1, 1]) spec.add(mesh(new THREE.CapsuleGeometry(0.06, 0.5, 3, 8), sm, s * 0.26, -0.05, 0, false));
+    g.add(spec);
+    g.add(mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.8, 8), steelM, 0.4, 3.1, 0));
+    scene.add(g); L.fixtures.push({ x: wx(x), z: wx(z), y: 1.6, color: 0x40ff70, i: 8 });
+  };
+  const terminal = (x: number, z: number, ry: number) => {
+    L.cell[z * N + x] = Cell.Prop;
+    const g = new THREE.Group(); g.position.set(wx(x), 0, wx(z)); g.rotation.y = ry;
+    g.add(mesh(new RoundedBoxGeometry(1.5, 1.0, 0.9, 3, 0.08), darkM, 0, 0.5, 0));
+    g.add(mesh(new RoundedBoxGeometry(1.4, 0.12, 0.7, 2, 0.04), steelM, 0, 1.02, 0.08));
+    const scr = new THREE.Group(); scr.position.set(0, 1.45, -0.15); scr.rotation.x = -0.35;
+    scr.add(mesh(new RoundedBoxGeometry(1.4, 0.9, 0.12, 2, 0.04), darkM, 0, 0, 0));
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(1.26, 0.78), new THREE.MeshBasicMaterial({ map: T.screenTex(), color: new THREE.Color(1.6, 1.6, 1.6) })); sc.position.z = 0.065; scr.add(sc); g.add(scr);
+    for (let k = 0; k < 5; k++) g.add(mesh(new RoundedBoxGeometry(0.16, 0.05, 0.12, 1, 0.02), k === 2 ? glowB(4, 0.6, 0.2) : glowB(0.3, 2.5, 0.8), -0.4 + k * 0.2, 1.1, 0.3, false));
+    scene.add(g); L.fixtures.push({ x: wx(x), z: wx(z), y: 1.8, color: 0x50ff90, i: 6 });
+  };
+  const pipes = (x0: number, x1: number, z0: number, z1: number) => { // run along a wall face, world coords
+    const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(x1 - x0, z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    for (const [y, r, m] of [[2.45, 0.16, steelM], [2.05, 0.11, darkM], [1.75, 0.07, yellowM]] as [number, number, THREE.Material][]) {
+      const p = mesh(new THREE.CylinderGeometry(r, r, len, 12), m, mx, y, mz, false); p.rotation.set(Math.PI / 2, ang, 0, 'YXZ'); scene.add(p);
+    }
+    for (let k = 0; k <= len; k += 3) { const t = k / len, bx = x0 + (x1 - x0) * t, bz = z0 + (z1 - z0) * t; const br = mesh(new THREE.BoxGeometry(0.5, 1.0, 0.12), darkM, bx, 2.1, bz, false); br.rotation.y = ang; scene.add(br); }
   };
   const rack = (x: number, z: number) => {
     L.cell[z * N + x] = Cell.Prop;
@@ -220,7 +259,9 @@ export function buildLevel(scene: THREE.Scene): Level {
   };
   // S1 storage
   container(6, 42, 3, 1, 0); container(14, 48, 1, 3, 1); crate(6, 50); crate(7, 50); crate(6, 51); crate(17, 42); crate(12, 44, 2, 1); crate(9, 53);
-  barrel(16, 41); barrel(10, 47); barrel(18, 54); pillar(11, 43); pillar(11, 51);
+  barrel(16, 41); barrel(10, 47); barrel(18, 54); pillar(11, 43); pillar(15, 51);
+  terminal(8, 45, Math.PI / 2);
+  pipes(42.2, 74.8, 88.4, 88.4); pipes(87.2, 111.6, 88.4, 88.4); pipes(42.2, 111.6, 101.6, 101.6); pipes(56.4, 56.4, 36.4, 77.6); pipes(9.6, 38.4, 111.6, 111.6); pipes(8.4, 8.4, 8.4, 60);
   // S2 corridor + lab
   for (const x of [26, 32, 38, 44, 50]) { pillar(x, 44); pillar(x, 50); }
   crate(29, 46); crate(46, 48); barrel(35, 45); barrel(48, 45); barrel(53, 49);

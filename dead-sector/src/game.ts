@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { Level, buildLevel, N, C, Cell, cellOf, Barrel, Spot } from './level';
 import { Horde, Zombie, ZT } from './horde';
 import { FX } from './fx';
-import { createMarine, poseMarine, PlayerRig, Weapon } from './player';
+import { createMarine, Marine, Weapon } from './player';
+import { rifle, shotgun, rb } from './weapons';
 import { sfx } from './audio';
 import * as T from './textures';
 import { cutU } from './cutaway';
@@ -33,7 +34,7 @@ class Decals {
 }
 
 export class Game {
-  level: Level; horde: Horde; fx: FX; decals: Decals; rig: PlayerRig;
+  level: Level; horde: Horde; fx: FX; decals: Decals; rig: Marine;
   p = { x: 0, z: 0, vx: 0, vz: 0, aim: 0, hp: 100, armor: 0, alive: true, deathT: 0, phase: 0, recoil: 0, hit: 0, hand: 0, cd: 0, invuln: 0 };
   weapon: Weapon = 'pistols'; has: Record<Weapon, boolean> = { pistols: true, rifle: false, shotgun: false }; ammo = { rifle: 0, shotgun: 0 };
   inp = { mx: 0, mz: 0, aim: 0, firing: false };
@@ -58,22 +59,22 @@ export class Game {
     this.rig = createMarine(); scene.add(this.rig.root);
     this.p.x = this.level.spawn.x; this.p.z = this.level.spawn.z; this.p.aim = -Math.PI * 0.75;
     // flashlight + soft fill around the player
-    this.flashlight = new THREE.SpotLight(0xeef6ff, 110, 30, 0.52, 0.45, 1.2); this.flashlight.castShadow = true;
+    this.flashlight = new THREE.SpotLight(0xeef6ff, 90, 30, 0.52, 0.45, 1.2); this.flashlight.castShadow = true;
     this.flashlight.shadow.mapSize.set(low ? 512 : 1024, low ? 512 : 1024); this.flashlight.shadow.bias = -0.0008; this.flashlight.shadow.camera.near = 0.5; this.flashlight.shadow.camera.far = 30;
     scene.add(this.flashlight, this.flashlight.target);
-    this.fill = new THREE.PointLight(0xbfd6ff, 8, 11, 1.4); scene.add(this.fill);
+    this.fill = new THREE.PointLight(0xbfd6ff, 5, 11, 1.4); scene.add(this.fill);
     this.laser = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.2, 0.15), transparent: true, opacity: 0.7 })); scene.add(this.laser);
     for (let i = 0; i < (low ? 5 : 10); i++) { const l = new THREE.PointLight(0xcfe4ff, 0, 15, 1.5); scene.add(l); this.lightPool.push({ l, f: -1, fade: 0 }); }
     // pickup meshes
     const em = (c: number, k = 2.5) => new THREE.MeshStandardMaterial({ color: c, emissive: new THREE.Color(c), emissiveIntensity: k, roughness: 0.4 });
     const ring = (c: number) => { const r = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(2.5), transparent: true, opacity: 0.8 })); r.position.y = -0.55; return r; };
     this.pickMesh = {
-      cash: () => { const g = new THREE.Group(); for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.28), em(0x7dff6a, 1.2)); b.position.y = k * 0.09; b.rotation.y = k * 0.3; g.add(b); } g.add(ring(0x7dff6a)); return g; },
-      med: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.35, 0.45), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.4 }))); const cr = em(0xff2020, 3); for (const [w, d] of [[0.3, 0.08], [0.08, 0.3]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.02, d), cr); m.position.y = 0.18; g.add(m); } g.add(ring(0xff4040)); return g; },
-      ammo: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.35, 0.4), new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: 0.5, metalness: 0.4 }))); const s = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.08, 0.41), em(0xffc020, 2)); g.add(s); g.add(ring(0xffc020)); return g; },
-      armor: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.25), em(0x3080ff, 1.4))); g.add(ring(0x3a90ff)); return g; },
-      rifle: () => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 1.2), em(0xffb030, 0.5)); g.add(b); g.add(ring(0xffb030)); g.scale.setScalar(1.3); return g; },
-      shotgun: () => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 1.3), em(0xff7030, 0.5)); g.add(b); g.add(ring(0xff7030)); g.scale.setScalar(1.3); return g; },
+      cash: () => { const g = new THREE.Group(); for (let k = 0; k < 3; k++) { const b = rb(0.5, 0.08, 0.26, em(0x5ad04a, 0.7), 0, k * 0.09, 0, 0.02); b.rotation.y = k * 0.3; g.add(b); const band = rb(0.08, 0.085, 0.27, em(0xffe080, 1.2), 0, k * 0.09, 0, 0.01); band.rotation.y = k * 0.3; g.add(band); } g.add(ring(0x7dff6a)); return g; },
+      med: () => { const g = new THREE.Group(); g.add(rb(0.6, 0.35, 0.45, new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.35 }), 0, 0, 0, 0.06)); g.add(rb(0.2, 0.06, 0.08, new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.5 }), 0, 0.2, 0, 0.02)); const cr = em(0xff2020, 3); for (const [w, d] of [[0.3, 0.08], [0.08, 0.3]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.02, d), cr); m.position.y = 0.18; g.add(m); } g.add(ring(0xff4040)); return g; },
+      ammo: () => { const g = new THREE.Group(); g.add(rb(0.65, 0.35, 0.4, new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: 0.45, metalness: 0.5 }), 0, 0, 0, 0.05)); g.add(rb(0.67, 0.06, 0.41, em(0xffc020, 1.2), 0, 0.06, 0, 0.02)); for (let k = 0; k < 5; k++) { const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 8), new THREE.MeshStandardMaterial({ color: 0xd8a840, metalness: 0.9, roughness: 0.3 })); sh.position.set(-0.2 + k * 0.1, 0.24, 0); g.add(sh); } g.add(ring(0xffc020)); return g; },
+      armor: () => { const g = new THREE.Group(); g.add(rb(0.6, 0.7, 0.25, new THREE.MeshStandardMaterial({ color: 0x24406a, roughness: 0.4, metalness: 0.6 }), 0, 0, 0, 0.1)); g.add(rb(0.4, 0.35, 0.05, em(0x3a90ff, 1.2), 0, 0.05, 0.13, 0.04)); g.add(ring(0x3a90ff)); return g; },
+      rifle: () => { const g = new THREE.Group(); const w = rifle().g; w.scale.setScalar(1.9); w.rotation.z = 0.25; g.add(w); g.add(ring(0xffb030)); return g; },
+      shotgun: () => { const g = new THREE.Group(); const w = shotgun().g; w.scale.setScalar(1.9); w.rotation.z = 0.25; g.add(w); g.add(ring(0xff7030)); return g; },
     };
     for (const s of this.level.pickups) this.addPickup(s.kind, s.x, s.z, s.v ?? 0);
     // sleeping hordes in every sector
@@ -141,6 +142,7 @@ export class Game {
     const gibs = over > 25 || kb > 5 ? 9 : 3;
     for (let k = 0; k < gibs; k++) { const a = rnd() * 6.28, sp = 2 + rnd() * 5; this.fx.chunk(z.x, 1.2, z.z, dx * 3 + Math.cos(a) * sp, 3 + rnd() * 4, dz * 3 + Math.sin(a) * sp, 0.1 + rnd() * 0.14, acid ? 0x6a8a20 : rnd() < 0.5 ? 0x7a1010 : 0xa83a3a); }
     for (let k = 0; k < 8; k++) this.fx.smoke.spawn(z.x, 1.1, z.z, (rnd() - 0.5) * 4 + dx * 2, rnd() * 2, (rnd() - 0.5) * 4 + dz * 2, 0.6 + rnd() * 0.4, 0.4, 1.4, 0.85, acid ? 0.3 : 0.5, acid ? 0.6 : 0.02, 0.03, 4, 2);
+    if (acid) { for (let k = 0; k < 4; k++) { const a = rnd() * 6.28, rr = 0.5 + rnd() * 1.6; this.decals.add(z.x + Math.cos(a) * rr, z.z + Math.sin(a) * rr, 1.2 + rnd(), 0x4a8a0a, 0); } this.fx.light(z.x, 1, z.z, 30, 0.3, 0x80ff40); for (let k = 0; k < 16; k++) this.fx.spark.spawn(z.x, 1.2, z.z, (rnd() - 0.5) * 8, 2 + rnd() * 5, (rnd() - 0.5) * 8, 0.6, 0.12, 0.04, 1, 0.8, 3, 0.4, 10, 0.5); }
     sfx.squelch(z.x, z.z);
     // drops
     const r = rnd();
@@ -182,6 +184,32 @@ export class Game {
     P.hp -= d; P.hit = 1; this.shake += 0.25; this.onDamage(Math.min(1, d / 25)); sfx.hurt();
     if (P.hp <= 0) { P.hp = 0; P.alive = false; P.deathT = 0; this.over = 'dead'; sfx.stinger(false); setTimeout(() => this.onEnd(false), 1500); }
   }
+  private spits: { m: THREE.Mesh; x: number; y: number; z: number; vx: number; vy: number; vz: number }[] = [];
+  private spitPool: THREE.Mesh[] = [];
+  losTo(x: number, z: number) { const P = this.p, d = Math.hypot(P.x - x, P.z - z); for (let k = 0.8; k < d; k += 0.5) if (this.level.blockedW(x + ((P.x - x) / d) * k, z + ((P.z - z) / d) * k)) return false; return true; }
+  private spit(z: Zombie) {
+    const P = this.p, ox = z.x + Math.sin(z.ang) * 0.5, oz = z.z + Math.cos(z.ang) * 0.5, oy = 1.9 * z.scale * 0.85;
+    const d = Math.hypot(P.x - ox, P.z - oz), T = 0.35 + d / 14, tx = P.x + P.vx * T * 0.5, tz = P.z + P.vz * T * 0.5;
+    const m = this.spitPool.pop() ?? new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 4.5, 0.5) }));
+    m.visible = true; this.scene.add(m);
+    this.spits.push({ m, x: ox, y: oy, z: oz, vx: (tx - ox) / T, vy: (1.1 - oy) / T + 0.5 * 14 * T, vz: (tz - oz) / T });
+    sfx.screech(z.x, z.z);
+  }
+  private updateSpits(dt: number) {
+    const P = this.p;
+    for (let i = this.spits.length - 1; i >= 0; i--) {
+      const s = this.spits[i]; s.vy -= 14 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.m.position.set(s.x, s.y, s.z);
+      if (rnd() < 0.6) this.fx.smoke.spawn(s.x, s.y, s.z, 0, 0.3, 0, 0.5, 0.2, 0.6, 0.6, 0.35, 1.0, 0.15, 0, 1);
+      const hitP = P.alive && Math.hypot(P.x - s.x, P.z - s.z) < 0.9 && s.y < 2.4, ground = s.y <= 0.1 || this.level.blockedW(s.x, s.z);
+      if (hitP || ground) {
+        if (hitP) { this.hurtPlayer(9); this.onMsg('ACID!', 'warn'); }
+        this.decals.add(s.x, s.z, 1.6, 0x3f7a08, 0); this.fx.puff(s.x, 0.3, s.z, 4, 1, 0.4, 0.45, 1, 1.2);
+        for (let k = 0; k < 6; k++) this.fx.smoke.spawn(s.x, 0.3, s.z, (rnd() - 0.5) * 4, 2 + rnd() * 2, (rnd() - 0.5) * 4, 0.6, 0.2, 0.5, 0.9, 0.4, 1.2, 0.15, 6, 1);
+        this.scene.remove(s.m); this.spitPool.push(s.m); this.spits.splice(i, 1);
+      }
+    }
+  }
+  setMarine(m: Marine) { this.scene.remove(this.rig.root); this.rig = m; this.scene.add(m.root); }
   revive() { const P = this.p; P.alive = true; P.hp = 100; P.armor = Math.max(P.armor, 50); P.invuln = 3; this.over = null; for (const z of this.horde.list) if (z.alive && Math.hypot(z.x - P.x, z.z - P.z) < 7) this.hurtZombie(z, 999, (z.x - P.x) / 7, (z.z - P.z) / 7, 8); this.onMsg('BACK IN THE FIGHT', 'good'); }
 
   // ------------------------------------------------------------ main update
@@ -203,7 +231,18 @@ export class Game {
     } else if (!P.alive) P.deathT += dt;
     // horde
     this.flowT -= dt; if (this.flowT <= 0) { this.flowT = 0.25; this.horde.buildFlow(P.x, P.z); }
-    this.horde.update(dt, P.x, P.z, (z) => { if (P.alive && !this.over) { this.hurtPlayer(z.dmg); sfx.growl(z.x, z.z, z.type === ZT.Brute); } });
+    this.horde.update(dt, P.x, P.z, {
+      attack: (z) => { if (P.alive && !this.over) { this.hurtPlayer(z.dmg); sfx.growl(z.x, z.z, false); this.fx.sparks(P.x, 1.4, P.z, 3, 3, 1, 0.2, 0.15); } },
+      slam: (z) => {
+        const fx = z.x + Math.sin(z.ang) * 1.6, fz = z.z + Math.cos(z.ang) * 1.6;
+        this.fx.ring(fx, fz, 4.2, 0.45, 3); this.fx.puff(fx, 0.3, fz, 8, 1.8, 0.45, 0.4, 2.5, 1.4); for (let k = 0; k < 8; k++) { const a = rnd() * 6.28; this.fx.chunk(fx, 0.3, fz, Math.cos(a) * 4, 3 + rnd() * 3, Math.sin(a) * 4, 0.12 + rnd() * 0.1, 0x4a4e52); }
+        sfx.explosion(fx, fz); sfx.growl(z.x, z.z, true); const d = Math.hypot(P.x - fx, P.z - fz); this.shake += d < 10 ? 0.6 : 0.2;
+        if (d < 2.9 && P.alive && !this.over) { this.hurtPlayer(z.dmg); P.vx += (P.x - fx) / (d || 1) * 9; P.vz += (P.z - fz) / (d || 1) * 9; }
+      },
+      spit: (z) => this.spit(z),
+      los: (x, z) => this.losTo(x, z),
+    });
+    this.updateSpits(dt);
     for (const z of this.horde.list) {
       if (!z.alive) continue;
       if (!z.awake && Math.hypot(z.x - P.x, z.z - P.z) < 13) { z.awake = true; sfx.growl(z.x, z.z); }
@@ -295,15 +334,14 @@ export class Game {
   sync(dt: number, camDir: THREE.Vector2) {
     const P = this.p, r = this.rig;
     r.root.position.set(P.x, 0, P.z); r.root.rotation.y = P.aim;
-    const mv = Math.min(1, Math.hypot(P.vx, P.vz) / 6), rel = Math.atan2(P.vx, P.vz) - P.aim;
-    poseMarine(r, P.phase, P.alive ? mv : 0, rel, P.recoil, P.alive ? 0 : Math.min(1, P.deathT * 2), P.hit);
-    for (const w of ['pistols', 'rifle', 'shotgun'] as Weapon[]) r.guns[w].visible = this.weapon === w;
+    const spd = P.alive ? Math.hypot(P.vx, P.vz) : 0, rel = Math.atan2(P.vx, P.vz) - P.aim;
+    r.update(dt, this.weapon, spd, rel, P.recoil, P.alive ? 0 : Math.min(1, P.deathT * 2), P.hit, P.phase);
     if (P.recoil < 0.6) r.flash.visible = false;
     r.root.updateMatrixWorld(true);
     // flashlight from the shoulder lamp
     r.lamp.getWorldPosition(this.v);
     const ax = Math.sin(P.aim), az = Math.cos(P.aim);
-    this.flashlight.position.copy(this.v); this.flashlight.target.position.set(P.x + ax * 9, 0, P.z + az * 9); this.flashlight.intensity = P.alive ? 110 : 0;
+    this.flashlight.position.copy(this.v); this.flashlight.target.position.set(P.x + ax * 9, 0, P.z + az * 9); this.flashlight.intensity = P.alive ? 90 : 0;
     this.fill.position.set(P.x, 3.2, P.z);
     // laser sight
     const mz = r.muzzles[this.weapon][0]; mz.getWorldPosition(this.v);

@@ -250,3 +250,41 @@ export function splatTex(kind: 0 | 1): THREE.CanvasTexture {
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+/** Sci-fi supply crate side: steel panel, frame, corner hazard stripes, stencil. */
+export function crateTex(variant: 0 | 1): PBR {
+  const size = 256, n = fbm(size, 4, 3), fine = fbm(size, 32, 2);
+  const base = variant ? [74, 82, 62] : [62, 70, 80];
+  return build(size, 3, (x, y, i) => {
+    const b = Math.min(x, y, size - 1 - x, size - 1 - y), frame = b < 18, groove = b >= 18 && b < 22;
+    let k = 0.72 + n[i] * 0.35 + fine[i] * 0.1; let he = frame ? 0.8 : 0.45;
+    if (groove) { k *= 0.45; he = 0.1; }
+    let R = base[0] * k, G = base[1] * k, B = base[2] * k;
+    const corner = (x < 60 && y < 60 && x + y < 70) || (x > size - 60 && y > size - 60 && x + y > size * 2 - 72);
+    if (frame && corner) { if (((x + y) >> 3) & 1) { R = 210; G = 160; B = 25; } else { R = G = B = 22; } }
+    return [R, G, B, 0.45 + n[i] * 0.3, he];
+  }, (c) => {
+    c.fillStyle = 'rgba(200,205,210,0.6)'; for (const [px, py] of [[9, 9], [size - 9, 9], [9, size - 9], [size - 9, size - 9], [size / 2, 9], [size / 2, size - 9]]) { c.beginPath(); c.arc(px, py, 3, 0, 6.3); c.fill(); }
+    c.fillStyle = variant ? 'rgba(235,225,180,0.75)' : 'rgba(220,230,240,0.7)'; c.font = 'bold 30px Arial'; c.textAlign = 'center';
+    c.fillText(variant ? 'BIO-MED' : 'AMMO', size / 2, size / 2 - 4); c.font = 'bold 16px Arial'; c.fillText(variant ? 'CLASS B // 04' : '5.56 // SL-04', size / 2, size / 2 + 22);
+    c.fillStyle = variant ? 'rgba(60,255,120,0.9)' : 'rgba(255,190,40,0.9)'; c.fillRect(size / 2 - 22, size - 48, 44, 6);
+  });
+}
+/** Blast door leaf: heavy steel with yellow chevrons. */
+export function blastDoorTex(): PBR {
+  const size = 512, n = fbm(size, 5, 4), fine = fbm(size, 48, 2);
+  return build(size, 3.5, (x, y, i) => {
+    let k = 0.6 + n[i] * 0.35 + fine[i] * 0.1, he = 0.5;
+    let R = 70 * k, G = 76 * k, B = 84 * k;
+    const band = y > size * 0.38 && y < size * 0.62;
+    if (band) { const s = ((x + Math.abs(y - size / 2) * 1.2) >> 5) & 1; if (s) { R = 215; G = 165; B = 25; } else { R = G = B = 25; } he = 0.6; }
+    if (y % 128 < 4 || x < 6 || x > size - 7) { R *= 0.4; G *= 0.4; B *= 0.4; he = 0.05; }
+    return [R, G, B, 0.35 + n[i] * 0.25, he];
+  });
+}
+export function screenTex(): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 160; const x = c.getContext('2d')!;
+  x.fillStyle = '#021a10'; x.fillRect(0, 0, 256, 160); x.fillStyle = '#3dff8a'; x.font = 'bold 14px monospace';
+  ['SUB-LEVEL 04 // SEC-NET', '> CONTAINMENT: BREACHED', '> SECTORS SEALED: 4', '> BIO-SIGNS: 200+', '> EXTRACTION LIFT: OFFLINE', '_'].forEach((l, i) => x.fillText(l, 10, 22 + i * 22));
+  x.strokeStyle = '#3dff8a'; x.strokeRect(3, 3, 250, 154);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}

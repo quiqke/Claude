@@ -10,6 +10,7 @@ import { Input } from './input';
 import { UI } from './ui';
 import { sfx } from './audio';
 import { CG } from './sdk/crazygames';
+import { loadSoldier } from './player';
 
 const q = new URLSearchParams(location.search);
 const coarse = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -35,10 +36,10 @@ composer.addPass(new OutputPass());
 
 const YAW = Math.PI / 4, PITCH = (55 * Math.PI) / 180;
 const camDir = new THREE.Vector2(Math.sin(YAW), Math.cos(YAW));
-let camDist = 18, cx = game.p.x, cz = game.p.z, menuT = 0;
+let camDist = 15, cx = game.p.x, cz = game.p.z, menuT = 0;
 function resize() {
   const w = innerWidth, h = innerHeight, a = w / h; renderer.setSize(w, h, false); composer.setPixelRatio(dpr); composer.setSize(w, h);
-  camera.aspect = a; camera.fov = a < 0.8 ? 58 : a < 1.2 ? 48 : 42; camera.updateProjectionMatrix(); camDist = a < 0.8 ? 24 : 18;
+  camera.aspect = a; camera.fov = a < 0.8 ? 58 : a < 1.2 ? 48 : 42; camera.updateProjectionMatrix(); camDist = a < 0.8 ? 20 : 15;
 }
 addEventListener('resize', resize); resize();
 
@@ -68,6 +69,8 @@ function start() {
 document.getElementById('start')!.addEventListener('click', start);
 if (location.hash === '#go') { history.replaceState(null, '', location.pathname + location.search); start(); }
 void CG.init();
+CG.loadingStart();
+void loadSoldier('models/Soldier.glb').then((m) => { if (m) game.setMarine(m); CG.loadingStop(); (window as unknown as Record<string, unknown>).__glb = !!m; });
 
 let last = performance.now();
 function frame(now: number) {
@@ -92,4 +95,4 @@ function frame(now: number) {
 }
 requestAnimationFrame(frame);
 
-(window as unknown as Record<string, unknown>).__ds = { game, input, start, step(sec: number) { for (let t = 0; t < sec; t += 1 / 30) { game.update(1 / 30); game.sync(1 / 30, camDir); } } };
+(window as unknown as Record<string, unknown>).__ds = { game, input, start, setDist(d: number) { camDist = d; }, step(sec: number) { for (let t = 0; t < sec; t += 1 / 30) { game.update(1 / 30); game.sync(1 / 30, camDir); } } };
