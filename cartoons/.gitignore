@@ -1,0 +1,6 @@
+node_modules/
+# тяжёлые файлы не коммитим: озвучка (part*.wav от пользователя, narration.wav), микс и рендеры
+*.wav
+*.mp4
+*/renders/
+*/cues.json

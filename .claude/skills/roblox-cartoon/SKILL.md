@@ -1,0 +1,232 @@
+---
+name: roblox-cartoon
+description: Делает 3D-мультики в блочном стиле R6 (Roblox-like) на Three.js и рендерит их в MP4 через Playwright + FFmpeg — короткие вертикальные 9:16 (TikTok/Reels/Shorts) и длинные 16:9 ролики на 5–15 минут под готовую озвучку (part1.wav…): распознавание речи, субтитры, режиссура по таймкодам, синтез звука и музыки, параллельный рендер. Используй, когда просят «мультик в стиле роблокс», «роблокс-анимацию», «скетч с блочными человечками», «roblox cartoon / meme video», «сделай ролик под эту озвучку в стиле роблокс».
+---
+
+# Roblox-style мультик → MP4
+
+Два режима:
+- **Короткий скетч 9:16** (8–60 с): `templates/scene.html` + Timeline — разделы 1–6 ниже.
+- **Длинный ролик 16:9 под озвучку** (5–15 мин): раздел 7 «Длинный формат». Эталон — `cartoons/night-shift/`.
+
+Пайплайн: **сюжет → сцена (scene.html + roblox_rig.js) → проверочные кадры → рендер MP4**.
+Всё детерминированно: кадр — чистая функция от времени `t`, поэтому рендер не зависит от скорости машины.
+
+## 0. Окружение (один раз на проект)
+
+```bash
+npm i three playwright
+npx playwright install chromium
+ffmpeg -version            # должен быть в PATH
+# Для эмодзи в репликах на Linux: sudo apt install fonts-noto-color-emoji
+```
+
+Если `three` не установлен, render.mjs подтянет его с jsDelivr (нужен интернет).
+
+## 1. Создать проект эпизода
+
+```bash
+mkdir -p cartoons/<slug>
+cp .claude/skills/roblox-cartoon/templates/{scene.html,roblox_rig.js,render.mjs} cartoons/<slug>/
+```
+
+Редактируй **только** блок `СЦЕНА — редактируйте ниже … конец сцены` в `scene.html`.
+Блоки «Протокол рендера» и «Цикл / протокол» не трогай: на них опирается render.mjs
+(`window.__ready`, `window.__duration`, `window.__setTime(t)`, параметры `?render=1&w=&h=`).
+`roblox_rig.js` меняй только для новых поз/лиц/аксессуаров, и тогда добавляй их в общий стиль.
+
+## 2. Сюжет → сценарий
+
+Перед кодом распиши раскадровку таблицей: `время | кто | действие | реплика | лицо | камера`.
+Правила формата для коротких видео:
+- 8–20 с, первые 1–2 с — хук (субтитр сверху + движение в кадре).
+- Одна реплика ≤ 22 символов в строке, ≤ 2 строк; держится ≥ 1.5 с.
+- Смена плана камеры каждые 2–4 с; панчлайн — крупным планом.
+- Главное действие держи в центральных 60% кадра (сверху и снизу его перекрывает интерфейс TikTok).
+
+## 3. API roblox_rig.js
+
+```js
+import * as RIG from './roblox_rig.js';
+const { COLORS, ease, progress, lerp, Timeline } = RIG;
+
+// Окружение
+RIG.setupEnvironment(scene, { sky: COLORS.sky, fog: true });   // свет, тени, небо
+scene.add(RIG.createBaseplate({ size: 160, color: COLORS.grass }));
+const b = RIG.createBlock({ w: 4, h: 1, d: 2, color: COLORS.red, studs: true }); // кирпич/платформа
+const tree = RIG.createTree({ height: 6 });
+
+// Персонаж (смотрит в +Z, т.е. в камеру; единицы — studs, рост ≈ 5.4)
+const bob = RIG.createR6Character({
+  skin: COLORS.skin, shirt: COLORS.blue, pants: COLORS.green,
+  face: 'smile',            // smile | happy | sad | angry | surprised | scared | wink | blink | cool | neutral
+  hat: 'cap',               // cap | tophat | crown | hair | null
+  hatColor: COLORS.black,
+  print: '★',               // символ/короткий текст на футболке, или null
+  name: 'Bob_123',          // ник над головой, или null
+});
+scene.add(bob.group);       // двигай/вращай bob.group; bob.root занят анимациями
+
+bob.animate('walk', t);     // idle | walk | run | wave | point | cheer | facepalm | tpose | dance | sit
+bob.animate('jump', t, { t0: 5.4 });          // одноразовые: jump (~0.9 с), fall (~0.8 с) — нужен t0
+bob.animate('run', t, { speed: 1.5 });
+bob.setFace('surprised');
+bob.say('Привет!');         // чат-пузырь; null — убрать
+RIG.moveAlong(bob, t, start, end, {x,z}, {x,z}); // перемещение + разворот по ходу
+
+// Таймлайн (основной способ режиссуры)
+const tl = new Timeline();
+tl.at(0, 3, (localT, p, t) => { RIG.moveAlong(bob, t, 0, 3, {x:-10,z:0}, {x:0,z:0}); bob.animate('walk', t); });
+tl.say(bob, 3, 5, 'Привет!');
+tl.face(bob, 3, 5, 'happy');
+tl.update(t);               // вызывается в update(t) сцены
+```
+
+### Позы, переходы, одежда (новый API)
+
+Анимация = **поза-данные** `{ rootPos, rootRot, hipL, hipR, shL, shR, neck }` (углы в радианах), а не жёсткий код:
+```js
+const P = RIG.poseOf('crouch', t, { speed, t0, tremble });   // получить позу
+RIG.applyPose(ch, RIG.blendPose(P1, P2, k));                  // смешать две позы (0..1) и применить
+RIG.transition(ch, t, 10, 10.6, 'idle', 'sit');               // плавный переход между позами за [a,b]
+ch.animate('scan', t);                                        // = applyPose(poseOf(...))
+ch.look(yaw, pitch);  // поворот головы ПОСЛЕ animate
+ch.hold(obj, 'R');    // вложить предмет в кисть (handL/handR); null — убрать
+ch.parts.vest.visible = true;   // одежда-оверлеи: vest | jacket | coat | headphones
+ch.faceMat / ch.headMat         // материалы лица и головы (затенить лицо под капюшоном и т.п.)
+RIG.hop(ch, t, t0, from, to, { dur, height }); RIG.faceTo(ch, x, z); RIG.blinkAt(t, period, phase)
+```
+Позы: `idle walk stiffWalk run wave point cheer facepalm tpose dance headbob sit relax phone crouch carry reach
+scan lean coverMouth checkWatch give hang lookAround flail air jump throw fall`.
+Лица: + `smirk tired closed terrified stare void`. Шапки: + `hood headphones`.
+Опции персонажа: `vest, jacket, coat` (цвет оверлея), `sleeves`, `height` (масштаб роста), `extras: ['headphones']`.
+Реквизит: `createLabel({w,h,text,bg,color,…})` (вывески — делай двусторонние двумя метками, иначе зеркалятся),
+`createBurst({...}).update(t,t0)` (искры/брызги), `createCar({color}).update(dist)`, `createLampPost().setOn(k)`,
+`setOpacity(obj,k)`, `hash(n)` — детерминированный «случайный» 0..1.
+
+Также: `createTextSprite(text, {fontSize, color, stroke, bg})`, `createChatBubble(text)`,
+`createStudsTexture(color, rx, ry)`, `createFaceTexture(expr)`, `ease.{linear,inOut,in,out,back,bounce}`,
+`progress(t, start, end, easeFn)` → 0..1.
+
+В scene.html дополнительно есть:
+- `cameraKeys([{ t, pos:[x,y,z], look:[x,y,z] }, …])` — камера по ключам с плавной интерполяцией;
+- массив `captions` — HTML-субтитры поверх кадра (хук, панчлайн); попадают в видео;
+- `DURATION` — длина ролика в секундах.
+
+### Правила, чтобы рендер был корректным
+- Каждое свойство, которое анимируешь, должно задаваться **на каждом кадре** из `t` (никаких `+=` и накоплений между кадрами): render.mjs может запросить любой `t`.
+- Интервалы `tl.at` для одной и той же кости одного персонажа не должны пересекаться, иначе побеждает последний добавленный.
+- Не используй `Math.random()` в `update`; для разброса декора — детерминированные формулы.
+- Тяжёлые объекты (текстуры, меши) создавай один раз при построении сцены, а не в `update`.
+
+## 4. Превью и проверка кадров
+
+```bash
+node cartoons/<slug>/render.mjs cartoons/<slug>/scene.html --preview            # открыть URL в браузере
+node cartoons/<slug>/render.mjs cartoons/<slug>/scene.html --still 4.5 --out /tmp/f.png
+```
+
+**Обязательно** перед полным рендером сними 3–5 стоп-кадров по ключевым моментам (хук, каждая реплика, панчлайн) и посмотри их (Read на PNG). Проверь:
+лица видны и смотрят куда надо, пузыри не обрезаны и не перекрывают лица, субтитр читается, персонажи не проваливаются в пол и не висят в воздухе, кадр не пустой.
+Для быстрых проверок можно уменьшить размер: `--w 540 --h 960`.
+
+## 5. Финальный рендер
+
+```bash
+node cartoons/<slug>/render.mjs cartoons/<slug>/scene.html --out cartoons/<slug>/out.mp4
+# опции: --fps 30|60  --w 1080 --h 1920  --audio voice.mp3  --crf 18  --start 0 --duration 12
+#        --format jpeg (быстрее)  --gl gpu (если есть видеокарта; по умолчанию программный swiftshader)
+```
+
+После рендера проверь результат: `ffprobe -v error -show_entries stream=width,height,nb_frames,duration -of csv out.mp4`.
+Ориентир скорости на CPU: 0.2–1 с на кадр 1080×1920 с тенями. Для черновика: `--fps 15 --w 540 --h 960`.
+
+## 6. Звук
+
+Озвучку/музыку собирай отдельно и подавай через `--audio` (видео обрежется по короткому из потоков).
+Тайминги реплик в `tl.say` подгоняй под озвучку. Если есть несколько дорожек — сначала смешай их ffmpeg'ом
+(`-filter_complex amix`), затем передай одним файлом.
+
+Без сэмплов звук синтезирует `tools/audio.py` (нужны только numpy и ffmpeg): сцена публикует метки
+`window.__sfx = [{type:'bed', name, t0, t1, gain} | {t, type, gain, pan?}]`, затем
+```bash
+node render.mjs index.html --cues cues.json
+python3 tools/audio.py cues.json voice/narration.wav mix.wav     # подложки + эффекты + эмбиент, ducking, −14 LUFS
+```
+Подложки: `night hum room birds morning leak heart tense pad wind rain`; события: `step_out step_in squelch drip bell door
+door_slow car_go car_arrive ping phone_ping paper stick pop fridge_open fridge_close thud beep register whoosh swing swipe
+flicker knock hit stinger riser rattle crash zap rewind silence(dur)`. Новый звук = новая функция в `EVENTS`/`BEDS`.
+Проверка баланса: фон в паузах речи должен быть на 9–15 дБ тише речи (в кульминации можно ближе) — меряй RMS по
+окнам 0.5 с (mix против voice), а не на слух по одному месту.
+
+## 7. Длинный формат 16:9 под озвучку (5–15 мин)
+
+Структура проекта (эталон `cartoons/night-shift/`):
+```
+voice/part1.wav … partN.wav   — озвучка частями (как прислал пользователь)
+script.txt                    — исправленный текст озвучки (для субтитров)
+index.html                    — 16:9 страница: протокол рендера + HTML-слои (субтитры, часы, HUD правил, стикер,
+                                телефон, титры, вспышки/тинт, зерно, виньетка); импортирует story.js
+story.js                      — движок: персонажи/реквизит, треки (seg), камера (shot), свет, субтитры, слои
+sets.js                       — локации (магазин, улица, комната…) — строятся один раз, разнесены по координатам
+script.js                     — режиссура: позиции, сегменты персонажей, world(t), ~150 планов, звук, overlay(t)
+fonts/                        — woff2 с кириллицей (Rubik, Oswald, Caveat, JetBrains Mono)
+```
+
+### 7.1 Озвучка → таймкоды → субтитры
+```bash
+python -I tools/transcribe.py <project>   # part*.wav → voice/narration.wav (48 кГц, паузы 0.35 с) + voice/asr.json (слова с t0,t1)
+#   офлайн ASR: sherpa-onnx + vosk zipformer-ru; venv с sherpa-onnx, soxr, soundfile, numpy
+# поправь ошибки распознавания в script.txt (имена, редкие слова), затем
+python -I tools/subs.py <project> --max-chars 46 --max-dur 4.5   # → subs.json / subs.srt (выравнивание текста по словам ASR)
+```
+Режиссируй **по словам asr.json**: каждое действие/план привязан к моменту слова (`grep` по asr.txt), а не «на глаз».
+
+### 7.2 Архитектура сцены
+- **Треки**: `seg(ch, t0, t1, fn)` — вне сегментов персонаж скрыт; внутри fn ставит позицию/позу/лицо от `t`.
+  Хелпер `path(ch, t, [[t,x,z,ry?],…], {anim, speed, idle, ry})` — ходьба по ключам с разворотом по ходу.
+- **Камера**: `shot(t0, t1, P(pos, look, fov), P(pos2, look2, fov2), {shake})` — жёсткие склейки + медленный наезд
+  внутри плана. Смена плана каждые 2–6 с, крупные планы на эмоциях, общий план при смене места.
+- **Свет по режимам** (`store/outside/room/dark/dawn/day`) и тени **только у активных** источников.
+- **Слои HTML** поверх WebGL (`overlay(t)`): субтитры (с `noSubs`-окнами под пузыри реплик), HUD часов/правил,
+  стикер-список, телефон с чатом, крупные титры-удары («ТУК», «ПИК»), вспышки/красный пульс/затемнение.
+- Отладка камеры без правки кода: `--still 440 --query "cam=x,y,z,lx,ly,lz"` и `light=store`.
+
+### 7.3 Проверка — контактные листы
+Рендерь пачки стоп-кадров 960×540 jpeg по 10–16 моментов (4 параллельно) и склеивай в один лист:
+`tools/stills.sh <project> <scratch> 12 30 45.5 …` → `<scratch>/sheet.jpg`, смотри Read'ом. Пройди **весь** ролик с шагом 4–6 с. Типичные дефекты и лечение:
+| Дефект | Причина → решение |
+|---|---|
+| Огромное пятно цвета / «пустой» кадр | камера внутри персонажа, полки, стойки, вывески → считай габариты (рост ≈ 5.4×height, плечи ±1.5), отодвинь камеру или сдвинь персонажа в сторону |
+| Лицо закрыто кассой/монитором/рукой | сдвинь камеру по X так, чтобы луч к лицу проходил мимо предмета; или подними камеру |
+| Импост окна/двери посреди кадра | вычисли, где луч камера→цель пересекает плоскость окна, и отведи его от импостов |
+| Пузырь реплики обрезан сверху | смотри выше головы (look.y + 1…1.5) и шире fov |
+| «Раскрытие» видно заранее | спрячь деталь до момента (затемни `headMat`/`faceMat`, держи предмет вне кадра) |
+| Персонаж утоплен/висит | проверь `rootPos.y` позы и высоту мебели (сиденье, кровать) |
+| Надписи зеркальные | у плоской вывески видна изнанка → две метки спиной к спине |
+
+### 7.4 Финальный рендер
+```bash
+node render.mjs index.html --cues cues.json && python3 tools/audio.py cues.json voice/narration.wav mix.wav
+node render.mjs index.html --w 1920 --h 1080 --fps 24 --format jpeg --jobs 4 --crf 20 --preset medium \
+     --audio mix.wav --out renders/<slug>.mp4      # фоном; ≈0.3 с/кадр на 4 ядрах → 10 мин ролика ≈ 75–80 мин
+ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,nb_frames -of compact renders/<slug>.mp4
+```
+`--jobs N` режет ролик на N кусков по кадрам, рендерит параллельно и склеивает без перекодирования.
+Скорость swiftshader упирается в задержки, а не в ядра: 4 процесса дают ×3; jpeg быстрее png; тени — только активным лампам.
+Тяжёлые файлы (`mix.wav`, `voice/narration.wav`, `renders/`) не коммить — см. `.gitignore`.
+
+## Ограничения стиля
+
+Это **оригинальные** блочные персонажи «в духе» R6: не добавляй логотипы и названия Roblox, официальные ассеты,
+настоящие ники игроков и узнаваемых персонажей из чужих франшиз. Ники и принты — выдуманные.
+
+## Типичные проблемы
+
+| Симптом | Причина / решение |
+|---|---|
+| `Сцена не сообщила window.__ready` | Ошибка JS в сцене — смотри `[page error]` в выводе; или нет `three` и нет интернета → `npm i three` |
+| Чёрный кадр | Камера внутри объекта или смотрит в пустоту — проверь `cameraKeys`, сними `--still` |
+| Квадратики вместо эмодзи | Нет эмодзи-шрифта в системе → `fonts-noto-color-emoji` или убери эмодзи |
+| Дёрганая анимация в видео | Где-то состояние копится между кадрами — переведи на функции от `t` |
+| Персонаж спиной к камере | Персонаж смотрит в +Z; камера с +Z видит лицо. Разворот: `group.rotation.y` |
