@@ -38,6 +38,8 @@ const flag = (name, def) => {
   const v = argv[i + 1];
   return v === undefined || v.startsWith('--') ? true : v;
 };
+// AAC даёт выбросы true-peak до +3 dB над исходником — лимитер на -3 dBFS держит итог ≈ -2 dBTP
+const AUDIO_LIMIT = 'alimiter=limit=0.7:level=false:attack=2:release=60';
 const opt = {
   fps: +flag('fps', 30),
   w: +flag('w', 1080),
@@ -169,7 +171,7 @@ if (opt.jobs > 1 && opt.still == null) {
   const list = path.join(tmp, 'list.txt');
   fs.writeFileSync(list, parts.map(p => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'));
   const cat = ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list];
-  if (opt.audio) cat.push('-i', path.resolve(String(opt.audio)), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest');
+  if (opt.audio) cat.push('-i', path.resolve(String(opt.audio)), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', AUDIO_LIMIT, '-c:a', 'aac', '-b:a', '192k', '-shortest');
   else cat.push('-c', 'copy');
   cat.push('-movflags', '+faststart', opt.out);
   const code = await new Promise(r => spawn('ffmpeg', cat, { stdio: 'inherit' }).on('close', r));
@@ -195,7 +197,7 @@ const total = Math.round(duration * opt.fps);
 const ffArgs = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(opt.fps), '-i', '-'];
 if (opt.audio) ffArgs.push('-i', path.resolve(String(opt.audio)));
 ffArgs.push('-map', '0:v');
-if (opt.audio) ffArgs.push('-map', '1:a', '-c:a', 'aac', '-b:a', '192k', '-shortest');
+if (opt.audio) ffArgs.push('-map', '1:a', '-af', AUDIO_LIMIT, '-c:a', 'aac', '-b:a', '192k', '-shortest');
 ffArgs.push('-c:v', 'libx264', '-preset', String(opt.preset), '-crf', String(opt.crf), '-pix_fmt', 'yuv420p',
   '-movflags', '+faststart', opt.out);
 

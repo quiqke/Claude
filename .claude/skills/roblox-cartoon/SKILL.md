@@ -213,6 +213,8 @@ node render.mjs index.html --w 1920 --h 1080 --fps 24 --format jpeg --jobs 4 --c
 ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,nb_frames -of compact renders/<slug>.mp4
 ```
 `--jobs N` режет ролик на N кусков по кадрам, рендерит параллельно и склеивает без перекодирования.
+Звук при муксе проходит лимитер (`AUDIO_LIMIT` в render.mjs): AAC иначе даёт выбросы true-peak до +2…+3 dBTP. Проверка громкости готового файла: `ffmpeg -nostats -i out.mp4 -vn -af loudnorm=print_format=summary -f null - 2>&1 | grep Input` → цель ≈ -15 LUFS, TP ≤ -1 dBTP.
+После рендера вытащи кадры на стыках кусков (`ffmpeg -ss t -frames:v 1`) — склейка должна быть бесшовной.
 Скорость swiftshader упирается в задержки, а не в ядра: 4 процесса дают ×3; jpeg быстрее png; тени — только активным лампам.
 Тяжёлые файлы (`mix.wav`, `voice/narration.wav`, `renders/`) не коммить — см. `.gitignore`.
 
