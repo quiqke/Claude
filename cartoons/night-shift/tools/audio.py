@@ -209,6 +209,32 @@ def ev_fridge(g=1, close=False):
     if close: x += ev_thud()[:len(x)] * .8
     return x
 
+def ev_thunder(g=1, d=4.5):
+    """Гром: треск + низкий раскат с медленным спадом."""
+    t = T(d)
+    crack = onepole(noise(d), 5000) * env_exp(d, .08, .002) * .6
+    roll = onepole(onepole(noise(d), 180), 120) * (1 - np.exp(-t / .15)) * np.exp(-t / 1.6) * 3.0
+    roll *= 1 + .5 * np.sin(2 * np.pi * 1.3 * t + 1) * np.sin(2 * np.pi * .4 * t)
+    return reverb(crack + roll, 2.0, .4)
+def ev_glitch(g=1, d=.45):
+    """Цифровой сбой: рваные куски тона и шума."""
+    n = int(d * SR); x = np.zeros(n); i = 0
+    while i < n:
+        L = int(rng.uniform(.015, .06) * SR); k = rng.integers(3)
+        seg = (np.sign(sine(rng.uniform(200, 2400), L / SR)) * .5 if k == 0 else noise(L / SR) * .6 if k == 1 else saw(rng.uniform(40, 120), L / SR) * .6)
+        seg = seg[:min(L, n - i)]; x[i:i + len(seg)] += seg * (rng.random() > .2); i += L
+    return onepole(x, 7000) * fade(np.ones(n), .005, .05)
+def ev_static(g=1, d=3.0):
+    """Телевизионный «снег»: широкополосный шум с гулом 50 Гц."""
+    return (onepole(noise(d), 9000) * .5 + saw(50, d) * .08) * fade(np.ones(int(d * SR)), .01, .3)
+def ev_stamp(g=1):
+    """Удар печати: глухой хлопок + бумага."""
+    d = .6; x = ev_thud()[:int(d * SR)]; p_ = ev_paper()[:int(d * SR)] * .5; x[:len(p_)] += p_
+    return x
+def ev_cctv(g=1):
+    """Щелчок переключения камеры."""
+    d = .2; return (np.sign(sine(1200, d)) * .3 + onepole(noise(d), 4000) * .5) * env_exp(d, .02)
+
 EVENTS = {
     'step_out': lambda g: ev_step(g), 'step_in': lambda g: ev_step(g) * .8, 'squelch': ev_squelch, 'drip': ev_drip,
     'bell': ev_bell, 'door': ev_door, 'door_slow': ev_creak, 'car_go': lambda g: ev_car(g), 'car_arrive': lambda g: ev_car(g, True),
@@ -217,6 +243,8 @@ EVENTS = {
     'whoosh': ev_whoosh, 'swing': lambda g: ev_whoosh(d=.35), 'swipe': lambda g: ev_whoosh(d=.25, hi=True) * .6,
     'flicker': ev_flicker, 'knock': ev_knock, 'hit': ev_hit, 'stinger': ev_stinger, 'riser': ev_riser, 'rattle': ev_rattle,
     'crash': ev_crash, 'zap': ev_zap, 'rewind': ev_rewind,
+    'thunder': ev_thunder, 'thunder_far': lambda g: onepole(ev_thunder(g), 600) * .8, 'glitch': ev_glitch, 'static': ev_static,
+    'stamp': ev_stamp, 'cctv': ev_cctv,
 }
 
 

@@ -1,6 +1,7 @@
 // story.js — «Ночная смена: 3 правила». Мир — чистая функция от времени t (секунды озвучки voice/narration.wav).
 import * as RIG from './roblox_rig.js';
 import { buildStore, buildOutside, buildRoom } from './sets.js';
+import * as FX from './fx.js';
 const { ease, progress: pr, lerp, clamp } = RIG;
 
 export async function init({ THREE, scene, camera }) {
@@ -11,6 +12,13 @@ export async function init({ THREE, scene, camera }) {
   const asr = (await (await fetch('voice/asr.json')).json()).words;
   scene.fog = new THREE.Fog('#0b1022', 70, 260);
   const store = buildStore(scene), out = buildOutside(scene), room = buildRoom(scene);
+  // атмосфера (fx.js): пыль в зале, конусы под лампами, дождь у фасада — управляет script.js в world(t)
+  const atmo = {
+    dust: FX.createDust(THREE, [-13.8, 13.8, 0.4, 8.8, -9.8, 9.8], 900, { size: 0.05 }),
+    cones: FX.createLightCones(THREE, [[-9, 8.85, -5], [-1, 8.85, -5], [7, 8.85, -5], [-9, 8.85, 3], [-1, 8.85, 3], [7, 8.85, 3]], { opacity: 0.035 }),
+    rain: FX.createRain(THREE, [-34, 34, 0, 16, 10.9, 48], 2600),
+  };
+  scene.add(atmo.dust, atmo.cones, atmo.rain);
 
   // ── Персонажи (ники не показываем — это хоррор)
   const hero = RIG.createR6Character({ skin: '#F5CD30', shirt: '#3A6FD8', pants: '#3B3F4A', face: 'smile', hat: 'hair', hatColor: '#5A3A22',
@@ -102,17 +110,20 @@ export async function init({ THREE, scene, camera }) {
   const $ = (id) => document.getElementById(id);
   const ui = { subs: $('subs'), clock: $('clock'), clockV: document.querySelector('#clock .v'), rule: $('rule'), sticker: $('sticker'),
     stickerP: [...document.querySelectorAll('#sticker p')], phone: $('phone'), phoneScr: document.querySelector('#phone .scr'),
-    title: $('title'), card: $('card'), flash: $('flash'), tint: $('tint'), red: $('redpulse'), grain: $('grain') };
+    title: $('title'), card: $('card'), cctv: $('cctv'), cctvCam: document.querySelector('#cctv .cam'), cctvTs: document.querySelector('#cctv .ts'), cctvRec: document.querySelector('#cctv .rec'), nosig: $('nosig'),
+    map: $('map'), stamp: $('stamp'), stampB: document.querySelector('#stamp b'), stampTxt: document.querySelector('#stamp .txt'), stampSeal: document.querySelector('#stamp .seal'), flash: $('flash'), tint: $('tint'), red: $('redpulse'), grain: $('grain') };
   const cache = new Map();
   const setHTML = (el, html) => { if (cache.get(el) !== html) { el.innerHTML = html; cache.set(el, html); } };
   const show = (el, on) => { const c = on ? '' : 'hidden'; if (cache.get(el.id + ':v') !== c) { el.classList.toggle('hidden', !on); cache.set(el.id + ':v', c); } };
 
   const ctx = { THREE, scene, camera, store, out, room, hero, manager, redcap, rain, friends, car, milkTower, towerBoxes, milkPile, pileBoxes,
-    heroPhone, heroCan, camcorder, money, vestItem, sticky, keyRing, doorSay, phoneSay, lightMode, seg, place, shot, ui, setHTML, show, subs, asr, tracks, cast };
+    atmo, FX, heroPhone, heroCan, camcorder, money, vestItem, sticky, keyRing, doorSay, phoneSay, lightMode, seg, place, shot, ui, setHTML, show, subs, asr, tracks, cast };
   const { buildStory } = await import('./script.js');
   const S = buildStory(ctx);       // { duration, sfx, world(t), overlay(t), noSubs:[[t0,t1]] }
 
   function update(t) {
+    // флешбэк-вставки: мир/персонажи/камера берутся из другого момента (tw), слои и субтитры — из настоящего t
+    const tw = S.remap ? S.remap(t) : t;
     // 1) мир по умолчанию (всё, что анимируется, сбрасываем каждый кадр)
     store.door.rotation.y = 0; store.bell.rotation.z = 0; store.coldDoor.position.set(0, 0, 0); store.coldDoor.rotation.y = 0;
     for (const d of store.fridgeDoors) d.rotation.y = 0;
@@ -126,29 +137,32 @@ export async function init({ THREE, scene, camera }) {
     for (const c of cast) { c.say(null); c.hold(null, 'L'); c.hold(null, 'R'); }
     // 2) персонажи
     for (const [c, list] of tracks) {
-      const s = list.find(s => t >= s.t0 && t < s.t1);
+      const s = list.find(s => tw >= s.t0 && tw < s.t1);
       c.group.visible = !!s;
-      if (s) s.fn(t);
+      if (s) s.fn(tw);
     }
     // 3) сюжетный мир (свет, двери, реквизит)
-    S.world(t);
+    S.world(tw);
     if (DBG.light) lightMode(DBG.light);
     // 4) камера
-    const sh = shots.find(s => t >= s.t0 && t < s.t1) || shots[shots.length - 1];
-    const p = pr(t, sh.t0, sh.t1, sh.ease || ease.inOut);
+    const sh = shots.find(s => tw >= s.t0 && tw < s.t1) || shots[shots.length - 1];
+    const p = pr(tw, sh.t0, sh.t1, sh.ease || ease.inOut);
     v1.set(...sh.from.pos).lerp(v2.set(...sh.to.pos), p); camera.position.copy(v1);
     v1.set(...sh.from.look).lerp(v2.set(...sh.to.look), p);
-    if (sh.shake) { const a = typeof sh.shake === 'function' ? sh.shake(t) : sh.shake; camera.position.x += Math.sin(t * 41) * a * 0.5; camera.position.y += Math.sin(t * 57 + 1) * a * 0.4; }
+    if (sh.shake) { const a = typeof sh.shake === "function" ? sh.shake(tw) : sh.shake; camera.position.x += Math.sin(t * 41) * a * 0.5; camera.position.y += Math.sin(t * 57 + 1) * a * 0.4; }
     camera.lookAt(v1);
     if (DBG.cam) { camera.position.set(DBG.cam[0], DBG.cam[1], DBG.cam[2]); camera.lookAt(DBG.cam[3], DBG.cam[4], DBG.cam[5]); }
-    const fov = lerp(sh.from.fov || 40, sh.to.fov || sh.from.fov || 40, p);
+    const cfx = S.camFx ? S.camFx(t) : null;   // «удар» зумом и тряска на пиках
+    if (cfx && cfx.shake) { camera.position.x += Math.sin(t * 53) * cfx.shake * 0.5; camera.position.y += Math.sin(t * 71 + 2) * cfx.shake * 0.4; camera.lookAt(v1); }
+    const fov = lerp(sh.from.fov || 40, sh.to.fov || sh.from.fov || 40, p) * (cfx && cfx.fov ? cfx.fov : 1);
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     // 5) слои
     const cur = subs.find(s => t >= s.t0 && t < s.t1);
     const muted = S.noSubs.some(([a, b]) => t >= a && t < b);
-    setHTML(ui.subs, cur && !muted ? cur.text : '');
+    setHTML(ui.subs, cur && !muted ? (S.colorSubs ? S.colorSubs(cur.text) : cur.text) : '');
     ui.grain.style.backgroundPosition = `${(t * 997) % 300}px ${(t * 613) % 300}px, ${(t * 431) % 300}px ${(t * 271) % 300}px`;
     S.overlay(t);
   }
-  return { duration: S.duration, sfx: S.sfx, update };
+  const fx = (t) => ({ t, ...(S.fx ? S.fx(t) : {}) });
+  return { duration: S.duration, sfx: S.sfx, update, fx };
 }

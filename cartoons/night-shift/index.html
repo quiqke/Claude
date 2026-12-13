@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Ночная смена — 3 правила</title>
 <style>
-.clean #subs, .clean #clock, .clean #rule, .clean #sticker, .clean #phone, .clean #title, .clean #card { display: none !important; }
+.clean #subs, .clean #clock, .clean #rule, .clean #sticker, .clean #phone, .clean #title, .clean #card, .clean #cctv, .clean #map, .clean #stamp, .clean #nosig { display: none !important; }
   @font-face { font-family: Rubik; src: url(fonts/Rubik.ttf); font-weight: 300 900; }
   @font-face { font-family: Caveat; src: url(fonts/Caveat.ttf); font-weight: 400 700; }
   @font-face { font-family: Oswald; src: url(fonts/Oswald-700-cyrillic.woff2) format('woff2'); font-weight: 700; unicode-range: U+0400-04FF; }
@@ -14,6 +14,7 @@
   #stage { position: relative; margin: 0 auto; overflow: hidden; --u: calc(var(--h) / 100); }
   canvas { display: block; width: 100%; height: 100%; }
   .layer { position: absolute; inset: 0; pointer-events: none; }
+  #vignette, #grain { display: none; }   /* зерно и виньетка — в шейдере fx.js */
   #vignette { background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%); }
   #grain { opacity: .07; mix-blend-mode: overlay;
     background-image: repeating-radial-gradient(circle at 17% 32%, #fff 0 1px, transparent 1px 3px), repeating-radial-gradient(circle at 71% 64%, #000 0 1px, transparent 1px 4px); }
@@ -67,6 +68,49 @@
   #title .y { color: #FFE14D; } #title .r { color: #FF4040; } #title small { display: block; font-size: .45em; color: #fff; }
   #card { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; color: #fff;
     font: 700 calc(var(--u) * 8) Oswald, Impact; letter-spacing: .08em; text-shadow: 0 0 calc(var(--u) * 2) rgba(0,0,0,.8); }
+
+  #subs .dng { color: #FF5A4D; }
+  /* Камера наблюдения */
+  #cctv { font: 700 calc(var(--u) * 3) 'JetBrains Mono', monospace; color: #E8FFE8; text-shadow: 0 0 calc(var(--u) * .4) #000, 0 0 calc(var(--u) * 1) rgba(0,0,0,.7); }
+  #cctv .c { position: absolute; width: calc(var(--u) * 7); height: calc(var(--u) * 7); border: calc(var(--u) * .45) solid rgba(232,255,232,.85); }
+  #cctv .tl { left: calc(var(--u) * 4); top: calc(var(--u) * 4); border-right: 0; border-bottom: 0; }
+  #cctv .tr { right: calc(var(--u) * 4); top: calc(var(--u) * 4); border-left: 0; border-bottom: 0; }
+  #cctv .bl { left: calc(var(--u) * 4); bottom: calc(var(--u) * 4); border-right: 0; border-top: 0; }
+  #cctv .br { right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); border-left: 0; border-top: 0; }
+  #cctv .rec { position: absolute; left: calc(var(--u) * 6.5); top: calc(var(--u) * 6); }
+  #cctv .rec i { display: inline-block; width: calc(var(--u) * 2.2); height: calc(var(--u) * 2.2); border-radius: 50%; background: #FF2D2D; margin-right: calc(var(--u) * 1); vertical-align: -6%; box-shadow: 0 0 calc(var(--u) * 1) #f00; }
+  #cctv .cam { position: absolute; left: calc(var(--u) * 6.5); top: calc(var(--u) * 10.5); font-size: calc(var(--u) * 2.4); opacity: .9; }
+  #cctv .ts { position: absolute; right: calc(var(--u) * 6.5); top: calc(var(--u) * 6); text-align: right; }
+  #cctv .ts small { display: block; font-size: calc(var(--u) * 2.2); opacity: .85; }
+  #nosig { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: calc(var(--u) * 1.6) calc(var(--u) * 4);
+    background: #000; color: #fff; font: 800 calc(var(--u) * 5.5) 'JetBrains Mono', monospace; letter-spacing: .12em; }
+  /* Схема магазина */
+  #map { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 13); width: calc(var(--u) * 46); padding: calc(var(--u) * 1.2);
+    background: rgba(10,14,22,.82); border: calc(var(--u) * .3) solid #3b4456; border-radius: calc(var(--u) * 1.4); box-shadow: 0 calc(var(--u) * 1) calc(var(--u) * 3) rgba(0,0,0,.5); transform-origin: 0 0; }
+  #map.big { left: 4%; top: 12%; width: calc(var(--u) * 82); }
+  #map .hd { font: 800 calc(var(--u) * 1.9) Rubik; color: #9aa3b5; letter-spacing: .12em; margin: 0 0 calc(var(--u) * .6) calc(var(--u) * .4); }
+  #map svg { display: block; width: 100%; }
+  #map .wall { fill: #141a26; stroke: #c9d2e3; stroke-width: .28; }
+  #map .obj { fill: #2a3346; stroke: #6f7d96; stroke-width: .12; transition: none; }
+  #map .obj.on { fill: #FFE14D; stroke: #fff; }
+  #map .lbl { font: 700 1.05px Rubik; fill: #c9d2e3; text-anchor: middle; }
+  #map .lbl.on { fill: #FFE14D; }
+  #map .win { stroke: #7fc1ff; stroke-width: .45; }
+  #map .door { stroke: #FFB347; stroke-width: .55; }
+  #map .cold.on { fill: #ff4b4b; stroke: #fff; }
+  #map #m-hero { fill: #3BE37A; stroke: #fff; stroke-width: .15; }
+  #map #m-threat { fill: #FFD21E; stroke: #000; stroke-width: .15; }
+  #map #m-trail { fill: none; stroke: #FFD21E; stroke-width: .25; stroke-dasharray: .5 .4; opacity: .8; }
+  /* Штамп правила */
+  #stamp { position: absolute; right: 6%; top: 20%; width: calc(var(--u) * 58); padding: calc(var(--u) * 2.4) calc(var(--u) * 3);
+    background: linear-gradient(#FFE760, #F9D93E); color: #2b2b2b; font: 700 calc(var(--u) * 3.6) / 1.1 Caveat, cursive;
+    box-shadow: 0 calc(var(--u) * 1.2) calc(var(--u) * 3) rgba(0,0,0,.6); }
+  #stamp b { display: block; font: 800 calc(var(--u) * 2.2) Rubik; color: #8a6d00; letter-spacing: .08em; margin-bottom: calc(var(--u) * .6); }
+  #stamp .seal { position: absolute; right: calc(var(--u) * -2); bottom: calc(var(--u) * -5); padding: calc(var(--u) * .6) calc(var(--u) * 2);
+    font: 700 calc(var(--u) * 6) Oswald, Impact; letter-spacing: .06em; border: calc(var(--u) * .8) solid; border-radius: calc(var(--u) * 1);
+    background: rgba(255,255,255,.12); transform: rotate(-12deg); }
+  #stamp .seal.ok { color: #18A34A; border-color: #18A34A; }
+  #stamp .seal.bad { color: #E01E1E; border-color: #E01E1E; }
   .hidden { display: none !important; }
   #hud { position: fixed; left: 10px; bottom: 10px; right: 10px; display: flex; gap: 10px; align-items: center; z-index: 9;
          color: #fff; font: 13px monospace; background: rgba(0,0,0,.55); padding: 8px 10px; border-radius: 8px; }
@@ -92,6 +136,27 @@
   <div id="phone" class="hidden"><div class="scr"></div></div>
   <div id="card" class="hidden"></div>
   <div id="title" class="hidden"></div>
+  <div class="layer hidden" id="cctv"><div class="c tl"></div><div class="c tr"></div><div class="c bl"></div><div class="c br"></div>
+    <div class="rec"><i></i>REC</div><div class="cam"></div><div class="ts"></div></div>
+  <div id="nosig" class="hidden">НЕТ СИГНАЛА</div>
+  <div id="map" class="hidden"><div class="hd">СХЕМА МАГАЗИНА</div>
+    <svg viewBox="-14.6 -10.6 29.2 22.6">
+      <rect class="wall" x="-14" y="-10" width="28" height="20"/>
+      <line class="wall" x1="-14" y1="-3" x2="-4" y2="-3"/>
+      <rect class="obj" id="m-shelf1" x="-2.6" y="-8.7" width="2.2" height="7"/><rect class="obj" id="m-shelf2" x="3.9" y="-8.7" width="2.2" height="7"/>
+      <rect class="obj" id="m-fridge" x="12.1" y="-8.4" width="1.9" height="12.4"/>
+      <rect class="obj" id="m-counter" x="-12.2" y="0.7" width="8.4" height="2.6"/>
+      <rect class="obj cold" id="m-cold" x="5.8" y="-10" width="4.4" height="1"/>
+      <line class="win" x1="-13" y1="10" x2="1" y2="10"/><line class="door" x1="3" y1="10" x2="6.5" y2="10"/>
+      <text class="lbl" id="l-shelf" x="1.75" y="-0.4">ЧИПСЫ</text>
+      <text class="lbl" id="l-fridge" x="8.4" y="5.4">ХОЛОДИЛЬНИК</text>
+      <text class="lbl" id="l-counter" x="-8" y="4.6">КАССА</text>
+      <text class="lbl" id="l-cold" x="8" y="-7.6">ХОЛОДИЛЬНАЯ КАМЕРА</text>
+      <text class="lbl" x="4.75" y="11.5">ВХОД</text><text class="lbl" x="-6" y="11.5">ВИТРИНА</text>
+      <polyline id="m-trail" points=""/>
+      <circle id="m-threat" r="0.75" cx="-99" cy="0"/><circle id="m-hero" r="0.65" cx="-99" cy="0"/>
+    </svg></div>
+  <div id="stamp" class="hidden"><b></b><span class="txt"></span><div class="seal"></div></div>
   <div id="subs"></div>
   <div class="layer" id="tint"></div>
   <div class="layer" id="flash"></div>
@@ -105,6 +170,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { init } from './story.js';
+import { createPost } from './fx.js';
 
 // ═════════════════════ Протокол рендера (не трогать) ═════════════════════
 const params = new URLSearchParams(location.search);
@@ -120,7 +186,7 @@ const fit = () => {
 };
 fit(); addEventListener('resize', fit);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });   // сглаживание — в MSAA-таргете постобработки
 renderer.setPixelRatio(1);
 renderer.setSize(W, H, false);
 renderer.shadowMap.enabled = true;
@@ -135,19 +201,21 @@ await document.fonts.load('700 20px Rubik'); await document.fonts.load('700 20px
 await document.fonts.load('700 20px Oswald'); await document.fonts.load('800 20px "JetBrains Mono"');
 const story = await init({ THREE, scene, camera, renderer, W, H });
 const DURATION = story.duration;
+const post = createPost(THREE, renderer, W, H);
+const draw = (t) => post.render(scene, camera, story.fx(t));
 
 // ═════════════════════ Цикл / протокол (не трогать) ═════════════════════
 window.__duration = DURATION;
 window.__sfx = story.sfx || [];
 window.__setTime = async (t) => {
   story.update(t);
-  renderer.render(scene, camera);
+  draw(t);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   return true;
 };
 if (RENDER) {
   await document.fonts.ready;
-  story.update(0); renderer.render(scene, camera);
+  story.update(0); draw(0);
   window.__ready = true;
 } else {
   const scrub = document.getElementById('scrub'), timeEl = document.getElementById('time'), playBtn = document.getElementById('play');
@@ -161,7 +229,7 @@ if (RENDER) {
   const loop = (now) => {
     const dt = (now - last) / 1000; last = now;
     if (playing) { t += dt; if (t > DURATION) t = 0; scrub.value = t; }
-    story.update(t); renderer.render(scene, camera);
+    story.update(t); draw(t);
     timeEl.textContent = t.toFixed(2) + 's';
     requestAnimationFrame(loop);
   };

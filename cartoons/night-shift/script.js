@@ -487,6 +487,19 @@ export function buildStory(c) {
     }
     // стул
     stool.visible = t >= 79 && t < 545;
+    // ── атмосфера: пыль, конусы света, дождь, молнии
+    const A = c.atmo;
+    const lit = mode === 'store' ? k : 0;
+    A.dust.update(t, mode === 'store' ? 0.32 * Math.max(lit, 0.3) : mode === 'dark' ? 0.14 : mode === 'dawn' ? 0.55 * k : mode === 'day' ? 0.22 : 0);
+    A.cones.update(mode === 'store' ? lit : mode === 'outside' ? 0.6 : 0);
+    A.rain.update(t, RAIN(t));
+    if (mode === 'dark') beams.children.forEach(b => { b.material.color.set('#7f9cff'); b.material.opacity = 0.05; });
+    else beams.children.forEach(b => b.material.color.set('#FFC27A'));
+    const L = lightning(t);
+    if (L > 0) {
+      out.moonLight.intensity += 7 * L; out.moonLight.color.set('#e4ecff'); out.moonLight.castShadow = true;
+      store.amb.intensity += 0.5 * L; c.scene.background.lerp(new THREE.Color('#9fb2e0'), 0.6 * L); c.scene.fog.color.copy(c.scene.background);
+    }
   }
 
   // ═══════════════════════════ КАМЕРА ═══════════════════════════
@@ -517,7 +530,7 @@ export function buildStory(c) {
   // 73.6–79: машина уезжает
   shot(73.6, 79, P([-8, 6, 30], [10, 2, 22], 40), P([-6, 6, 32], [26, 2, 31], 40));
   // 79–87: один в магазине
-  shot(79, 81.6, P([-12, 8.5, 9], [3, 2.5, 4], 44), P([-11.5, 8.2, 8.6], [3, 2.5, 4], 44));
+  shot(79, 81.6, P([-13.4, 8.5, 9.4], [2, 2.5, 1], 56));                                  // CCTV
   shot(81.6, 83.6, P([1.75, 3.2, 3], [1.75, 2.5, -9], 40), P([1.75, 3.0, -0.5], [1.75, 2.5, -9], 40));
   shot(83.6, 85.6, P([6, 4.5, 4], [13, 3.5, -1], 40), P([7, 4.5, 2], [13, 3.5, -2.5], 40));
   shot(85.6, 87, P([-5.2, 5.6, 4.6], [-6.4, 4.0, 1.8], 32), P([-5.5, 5.3, 4.2], [-6.4, 4.0, 1.8], 28));
@@ -552,7 +565,7 @@ export function buildStory(c) {
   shot(242.4, 250.5, P([-7.2, 5.9, 5.3], [-9.3, 4.6, 1.8], 32), P([-6.8, 6.4, 6.4], [-8.4, 4.0, 0.6], 38));
   // 250.5–: холодильная камера
   shot(250.5, 255.9, P([-6.0, 7.2, 6.5], [-8.3, 3.2, -0.6], 40), P([-6.4, 6.8, 6.0], [-8.3, 3.2, -0.6], 38));
-  shot(255.9, 259.9, P([0, 8.6, 9], [0, 4, -4], 50), P([0, 8.4, 8.6], [0, 4, -4], 50));
+  shot(255.9, 259.9, P([0, 8.6, 9.4], [0, 3.5, -4], 56));                                  // CCTV
   shot(259.9, 266.1, P([6.5, 5, 2.5], [8, 4, -10], 36), P([7.2, 4.8, -0.5], [8, 4, -10], 34));
   shot(266.1, 269.4, P([8, 4.4, -3.8], [8, 4, -10], 40), P([8, 4.4, -4.8], [8, 4, -10], 40), { shake: (t) => [266.27, 267.27, 268.27].some(k => t >= k && t < k + 0.3) ? 0.6 : 0 });
   shot(269.4, 275.2, P([9.8, 2.2, -4.6], [8, 1.0, -9.5], 40), P([9.6, 1.8, -5.6], [8, 0.8, -9.5], 40));
@@ -571,7 +584,7 @@ export function buildStory(c) {
   shot(355.4, 358.6, P([-12, 7.5, 8], [2, 3.5, -0.3], 44), P([-11, 7.5, 8], [-6, 3.5, -0.3], 44));
   shot(358.6, 364.6, P([-8.6, 5.6, 4.4], [-8.6, 4.4, -0.2], 30), P([-8.6, 5.2, 3.6], [-8.6, 4.6, -0.2], 24), { shake: 0.05 });
   // 364.6–: дверь, 3:33
-  shot(364.6, 369.2, P([-10, 7.2, 6], [2, 3.6, 6], 44), P([-6, 7.2, 4], [4.5, 3.6, 8], 44));
+  shot(364.6, 369.2, P([11.4, 8.6, -9.6], [-2, 2.2, 5], 58));                              // CCTV
   shot(369.2, 378, P([8.5, 5.4, 6.6], [4.2, 4.2, 8.6], 40), P([8.2, 5.3, 6.9], [4.2, 4.2, 8.6], 36), { shake: (t) => t > 370.4 && t < 372.4 ? 0.12 : 0 });
   shot(378, 380.4, P([3.2, 6.6, 14.8], [4.2, 5.2, 8], 34), P([3.2, 6.5, 14.2], [4.2, 5.2, 8], 32));
   shot(380.4, 390, P([-7.4, 5.6, 4.6], [-8.6, 4.3, -0.2], 34), P([-7.6, 5.4, 4.0], [-8.6, 4.4, -0.2], 30));
@@ -581,7 +594,7 @@ export function buildStory(c) {
   shot(408.3, 415.1, P([-7, 6, -1], [4.75, 4.4, 10], 40), P([-6.6, 5.8, -0.6], [4.75, 4.6, 10], 32));
   shot(415.1, 420, P([4.75, 5.4, 5.6], [4.75, 5.6, 9.6], 30), P([4.75, 5.5, 6.2], [4.75, 5.7, 9.6], 24));
   shot(420, 427, P([3.2, 1.4, 6.8], [4.75, 0.6, 9.4], 40), P([2.8, 1.3, 6.2], [3.4, 0.4, 8.2], 40));
-  shot(427, 432.1, P([-9, 6.8, 0.4], [-2, 4, 7], 42), P([-9.5, 6.5, 0.6], [-6, 4.2, 5], 40));
+  shot(427, 432.1, P([-13.4, 8.5, 9.4], [-7, 3, 1], 50));                                 // CCTV
   shot(432.1, 436.3, P([-6.4, 1.5, 7.4], [-7.6, 0.4, 4.4], 40), P([-6.6, 1.6, 7.0], [-7.6, 0.4, 4.4], 36));
   shot(436.3, 443, P([-6.4, 5.6, -2.4], [-7.7, 7.4, 4.4], 50), P([-6.6, 5.6, -1.8], [-7.7, 7.4, 4.4], 47));
   shot(443, 447.5, P([-8.9, 5.5, 3.2], [-8.6, 4.7, -0.2], 30), P([-8.9, 5.4, 2.7], [-8.6, 4.7, -0.2], 24));
@@ -593,7 +606,7 @@ export function buildStory(c) {
   shot(483.6, 490, P([-4.0, 6.4, 6.2], [-7.6, 4.2, 2.4], 44), P([-4.3, 6.2, 5.6], [-7.6, 4.2, 2.4], 40));
   shot(490, 496.6, P([-3, 6.6, 6], [-8.6, 4.8, -0.6], 44), P([-2.6, 6.6, 6.2], [-9.4, 4.8, -0.6], 44));
   shot(496.6, 498.4, P([-3.6, 5.2, 5.6], [-9, 2.6, 0.8], 42), P([-3.8, 4.8, 5.2], [-9.2, 2.2, 1.1], 40));
-  shot(498.4, 502.4, P([-1, 8, 8], [-8, 4, 0], 48), P([-1.4, 8, 7.6], [-8, 4, 0], 48), { shake: (t) => t < 499.4 ? 0.4 : 0 });
+  shot(498.4, 502.4, P([-1, 8.4, 9.4], [-8, 3.5, 0], 54));                                  // CCTV → нет сигнала
   shot(502.4, 506.9, P([-6.8, 2.6, -2.0], [-10.1, 1.8, 1.3], 42), P([-7.4, 2.4, -1.7], [-10.1, 1.9, 1.3], 36));
   shot(506.9, 510.6, P([-1, 6, 9], [-7, 4, 2], 42), P([-1.5, 6, 8.6], [-6.4, 4, 1], 40));
   shot(510.6, 518.4, P([-12.6, 1.3, -1.4], [-6.5, 1.6, -0.3], 42), P([-12.6, 1.3, -1.2], [-7.2, 1.8, -0.3], 38));
@@ -603,7 +616,7 @@ export function buildStory(c) {
   shot(531, 537, P([-2, 6, -1], [-6, 3, 10], 46), P([-3, 6, 0], [-7, 3.5, 10], 46));
   shot(537, 545.2, P([-6.8, 2.6, -2.0], [-10.1, 1.9, 1.3], 40), P([-7.4, 2.4, -1.7], [-10.1, 1.9, 1.3], 34));
   // 545–: утро
-  shot(545.2, 548.4, P([-1, 7, 8], [-8, 3, 0.5], 46), P([-1.5, 7, 7.5], [-6, 3.5, 0], 44));
+  shot(545.2, 548.4, P([-1, 8.4, 9.4], [-8, 3, 0.5], 54));                                  // CCTV
   shot(548.4, 550.3, P([-6, 3, 6.5], [-8, 0, 4], 44), P([-6.4, 3, 6.0], [-8, 0, 4], 44));
   shot(550.3, 552.6, P([-8.2, 5.6, -0.4], [-12.2, 5.4, -2.75], 34), P([-8.6, 5.6, -0.7], [-12.2, 5.4, -2.75], 30));
   shot(552.6, 557.6, P([-0.5, 5.4, 2.5], [4.5, 4, 9.6], 38), P([0, 5.2, 3.4], [4.5, 4, 9.6], 34));
@@ -656,6 +669,17 @@ export function buildStory(c) {
   S(526.4, 'silence'); S(608.9, 'stinger', 0.9); S(600.8, 'hit', 0.8);
   for (let i = 0; i < 8; i++) S(581.8 + i * 0.32, 'step_out', 0.7);
   S(621.4, 'swipe');
+  // ── звук эффектов: гром, сбои, камеры, перебивки, штампы, дождь
+  bed('rain', 355, 529.5, 0.9);
+  for (const s0 of [366.0, 379.0, 397.2, 405.6, 419.2, 437.6, 457.0, 470.6, 488.2, 513.0, 521.6]) S(s0 + 0.5 + RIG.hash(s0) * 0.6, RIG.hash(s0 + 1) > 0.5 ? 'thunder' : 'thunder_far', 0.9);
+  for (const [a, d, amp] of [[21.7, 0.85, 0.9], [152.25, 0.3, 0.5], [256.5, 0.3, 0.7], [257.8, 0.3, 0.5], [351.94, 0.55, 1], [372.4, 0.25, 0.4], [402.82, 0.35, 0.6],
+    [478.4, 0.6, 1], [495.05, 0.3, 0.6], [498.4, 1.1, 1], [600.8, 0.35, 0.7], [608.9, 0.6, 1], [621.4, 0.3, 0.4]]) S(a, 'glitch', 0.35 + 0.45 * amp);
+  for (const x of [79, 255.9, 364.6, 427, 545.2]) S(x, 'cctv', 0.7);
+  S(499.5, 'static', 0.9);
+  for (const x of [38.6, 49.4, 87, 144.2, 250.5, 557.6, 583.6]) S(x - 0.2, 'swing', 0.6);
+  for (const x of [299.4, 548.6, 549.5, 550.85, 601.5, 602.1]) S(x - 0.05, 'whoosh', 0.5);
+  for (const x of [242.25, 356.05, 463.95]) S(x, 'stamp', 1.0);
+  S(80.9, 'pop', 0.5); S(81.9, 'pop', 0.4); S(83.8, 'pop', 0.4); S(85.7, 'pop', 0.4);
 
   // ═══════════════════════════ СЛОИ ═══════════════════════════
   const clockAt = (t) => {   // время на часах, минуты от полуночи (может быть > 24*60 до полуночи: 21:35 = -145)
@@ -756,10 +780,133 @@ export function buildStory(c) {
     if (t >= 600.8 && t < 603.7) red = 0.6;
     ui.flash.style.opacity = flash; ui.tint.style.opacity = tint; ui.red.style.opacity = red;
     // финальная надпись
+    fxOverlay(t);
     if (t >= 622.4 && t < END) { show(ui.title, true); setHTML(ui.title, 'НОЧНАЯ СМЕНА<small>подпишись, чтобы не пропустить следующую историю</small>'); ui.title.style.transform = 'translateY(-50%)'; ui.title.style.top = '45%'; ui.title.style.fontSize = ''; ui.title.style.opacity = 1; }
+  }
+
+  // ═══════════════════════════ ЭФФЕКТЫ (fx.js) ═══════════════════════════
+  const { pulse } = c.FX;
+  // дождь: с половины четвёртого до рассвета
+  const RAIN = (t) => t >= 355 && t < 529.5 ? Math.min(pr(t, 355, 357), 1 - pr(t, 528.5, 529.5)) : 0;
+  const STRIKES = [366.0, 379.0, 397.2, 405.6, 419.2, 437.6, 457.0, 470.6, 488.2, 513.0, 521.6];
+  const lightning = (t) => { let L = 0; for (const s0 of STRIKES) L = Math.max(L, pulse(t, s0, 0.14, { attack: 0.02 }), 0.7 * pulse(t, s0 + 0.22, 0.3, { attack: 0.02, release: 0.8 })); return L; };
+  // камеры наблюдения
+  const CCTV = [[79, 81.6, 'КАМ 01 · ТОРГОВЫЙ ЗАЛ'], [255.9, 259.9, 'КАМ 01 · ТОРГОВЫЙ ЗАЛ'], [364.6, 369.2, 'КАМ 02 · ВХОД'],
+    [427, 432.1, 'КАМ 03 · КАССА'], [498.4, 502.4, 'КАМ 01 · ТОРГОВЫЙ ЗАЛ'], [545.2, 548.4, 'КАМ 01 · ТОРГОВЫЙ ЗАЛ']];
+  const NOSIG = [499.5, 502.4];
+  // цифровые сбои [t, длительность, сила]
+  const GLITCH = [[21.7, 0.85, 0.9], [152.25, 0.3, 0.5], [256.5, 0.3, 0.7], [257.8, 0.3, 0.5], [266.27, 0.2, 0.4], [351.94, 0.55, 1],
+    [372.4, 0.25, 0.4], [402.82, 0.35, 0.6], [478.4, 0.6, 1], [495.05, 0.3, 0.6], [498.4, 1.1, 1], [600.8, 0.35, 0.7], [608.9, 0.6, 1], [621.4, 0.3, 0.4]];
+  // смаз «быстрого поворота» на склейках [t, направление]
+  const WHIPS = [[38.6, 1], [49.4, -1], [87, 1], [144.2, -1], [250.5, 1], [557.6, 1], [583.6, -1]];
+  // вспышки-воспоминания: [t0, t1, откуда (время мира), стиль]
+  const FLASH = [[299.4, 301.8, 57.0, 'sepia'], [548.6, 549.3, 434.2, 'bw'], [549.5, 550.25, 494.85, 'bw'], [550.85, 551.6, 498.45, 'bw'],
+    [601.5, 602.1, 290.0, 'bw'], [602.1, 602.7, 478.7, 'bw']];
+  // «удар» зумом на пиках
+  const PUNCH = [152.25, 266.27, 267.27, 268.27, 351.94, 402.82, 478.4, 495.05, 600.8, 608.9];
+  const inR = (t, a, b) => t >= a && t < b;
+  const remap = (t) => { const f = FLASH.find(f => inR(t, f[0], f[1])); return f ? f[2] + (t - f[0]) : t; };
+  const camFx = (t) => {
+    let e = 0; for (const p0 of PUNCH) if (t >= p0 && t < p0 + 0.7) e = Math.max(e, Math.min(1, (t - p0) / 0.05) * Math.pow(1 - (t - p0) / 0.7, 2));
+    return { fov: 1 - 0.12 * e, shake: 0.25 * e };
+  };
+  function fx(t) {
+    const o = { grain: 0.035, vignette: 0.35 };
+    const cam = CCTV.find(x => inR(t, x[0], x[1])); if (cam) o.cctv = 1;
+    let g = 0; for (const [a, d, amp] of GLITCH) g = Math.max(g, amp * pulse(t, a, d, { attack: 0.03, release: 0.6 }));
+    const fl = FLASH.find(f => inR(t, f[0], f[1]));
+    for (const f of FLASH) g = Math.max(g, 0.5 * (pulse(t, f[0] - 0.06, 0.14) + pulse(t, f[1] - 0.08, 0.14)));
+    if (fl) { o[fl[3]] = 1; o.vignette = 0.6; o.grain = 0.07; }
+    if (inR(t, NOSIG[0], NOSIG[1])) o.noSignal = 1;
+    if (inR(t, 256.5, 257.8)) g = Math.max(g, 0.25);
+    o.glitch = g;
+    for (const [w, dir] of WHIPS) { const d = Math.abs(t - w); if (d < 0.2) o.whip = dir * (1 - d / 0.2); }
+    o.ca = inR(t, 400.4, 498.4) ? 0.35 : inR(t, 502.4, 527) ? 0.5 : inR(t, 600.8, 610.2) ? 0.4 : 0;
+    const L = lightning(remap(t)); if (L > 0) o.exposure = 1 + 0.35 * L;
+    return o;
+  }
+  // ── слои эффектов: CCTV, схема, штампы
+  const pad = (n) => String(n).padStart(2, '0');
+  const MAPS = [[80.9, 87.0, 'big'], [266.1, 277.4, 'cold'], [281.6, 294.3, 'cold'], [408.3, 436.3, 'track'], [510.6, 526.4, 'track']];
+  const STAMPS = [[241.7, 245.4, 0, 'ok'], [355.5, 358.5, 1, 'ok'], [463.4, 466.6, 2, 'bad']];
+  const RULE_TXT = ['Не смотреть в глаза красной кепке. Сказать «хорошего вечера».', 'Не открывать холодильную камеру. Там никого нет.', 'Никогда не называть точное время.'];
+  const mapEl = (id) => ui.map.querySelector('#' + id);
+  const M = { shelf1: mapEl('m-shelf1'), shelf2: mapEl('m-shelf2'), fridge: mapEl('m-fridge'), counter: mapEl('m-counter'), cold: mapEl('m-cold'),
+    lShelf: mapEl('l-shelf'), lFridge: mapEl('l-fridge'), lCounter: mapEl('l-counter'), lCold: mapEl('l-cold'), hero: mapEl('m-hero'), threat: mapEl('m-threat'), trail: mapEl('m-trail') };
+  const cls = (el, name, on) => { const key = el.id + name; const v = on ? 1 : 0; if (cache2.get(key) !== v) { el.classList.toggle(name, on); cache2.set(key, v); } };
+  const cache2 = new Map();
+  const dot = (el, x, z) => { el.setAttribute('cx', x.toFixed(2)); el.setAttribute('cy', z.toFixed(2)); };
+  function fxOverlay(t) {
+    // CCTV-интерфейс
+    const cam = CCTV.find(x => inR(t, x[0], x[1]));
+    show(ui.cctv, !!cam);
+    if (cam) {
+      show(ui.clock, false); show(ui.rule, false);
+      setHTML(ui.cctvCam, cam[2]);
+      const hm = clockAt(t), sec = pad(Math.floor((t * 1.0) % 60));
+      setHTML(ui.cctvTs, `${hm}:${sec}<small>14.11 · НОЧЬ</small>`);
+      ui.cctvRec.style.visibility = Math.floor(t * 1.6) % 2 ? 'hidden' : 'visible';
+    }
+    show(ui.nosig, inR(t, NOSIG[0] + 0.3, NOSIG[1]));
+    // схема магазина
+    const mp = MAPS.find(x => inR(t, x[0], x[1]));
+    show(ui.map, !!mp);
+    if (mp) {
+      const big = mp[2] === 'big';
+      cls(ui.map, 'big', big);
+      const a = pr(t, mp[0], mp[0] + 0.35, ease.back), z = pr(t, mp[1] - 0.3, mp[1]);
+      ui.map.style.transform = `scale(${a * (1 - z)})`;
+      const onShelf = big && t >= 81.9, onFridge = big && t >= 83.8, onCounter = big && t >= 85.7 || mp[2] === 'track';
+      cls(M.shelf1, 'on', onShelf); cls(M.shelf2, 'on', onShelf); cls(M.lShelf, 'on', onShelf);
+      cls(M.fridge, 'on', onFridge); cls(M.lFridge, 'on', onFridge); cls(M.counter, 'on', onCounter); cls(M.lCounter, 'on', onCounter);
+      const coldOn = mp[2] === 'cold' && Math.sin(t * 6) > -0.2;
+      cls(M.cold, 'on', coldOn); M.lCold.style.display = mp[2] === 'cold' ? '' : 'none';
+      // точки: герой и угроза — из реальных позиций персонажей
+      if (hero.group.visible) dot(M.hero, hero.group.position.x, hero.group.position.z); else dot(M.hero, -99, 0);
+      if (mp[2] === 'track' && rain.group.visible) {
+        const rx = rain.group.position.x, rz = rain.group.position.z; dot(M.threat, rx, rz);
+        // след: от входа до текущей точки
+        const pts = []; for (let i = 0; i <= 12; i++) { const tt = lerp(mp[0], t, i / 12); const f = mp[0] < 500 ? pr(tt, 411.6, 431.2, ease.linear) : pr(tt, 510.6, 523.2, ease.linear);
+          pts.push(mp[0] < 500 ? `${lerp(4.75, rx, f).toFixed(2)},${lerp(10, rz, f).toFixed(2)}` : `${lerp(-5.6, rx, f).toFixed(2)},${lerp(-0.35, rz, f).toFixed(2)}`); }
+        M.trail.setAttribute('points', pts.join(' '));
+        M.threat.setAttribute('r', (0.75 + 0.15 * Math.sin(t * 8)).toFixed(2));
+      } else if (mp[2] === 'track' && mp[0] > 500) {
+        // в темноте его не видно — только «шаги» (лужи) приближаются к прилавку
+        const x = lerp(-5.6, -7.8, pr(t, 510.6, 523.2, ease.linear)); dot(M.threat, x, -0.35); M.trail.setAttribute('points', `-5.6,-0.35 ${x.toFixed(2)},-0.35`);
+        M.threat.setAttribute('r', (0.75 + 0.15 * Math.sin(t * 8)).toFixed(2));
+      } else { dot(M.threat, -99, 0); M.trail.setAttribute('points', ''); }
+    }
+    // штамп правила
+    const sp = STAMPS.find(x => inR(t, x[0], x[1]));
+    show(ui.stamp, !!sp);
+    if (sp) {
+      setHTML(ui.stampB, `ПРАВИЛО ${sp[2] + 1}/3`); setHTML(ui.stampTxt, RULE_TXT[sp[2]]);
+      setHTML(ui.stampSeal, sp[3] === 'ok' ? 'ВЫПОЛНЕНО ✓' : 'НАРУШЕНО ✗');
+      cls(ui.stampSeal, 'ok', sp[3] === 'ok'); cls(ui.stampSeal, 'bad', sp[3] !== 'ok');
+      const a = pr(t, sp[0], sp[0] + 0.35, ease.out), z = pr(t, sp[1] - 0.3, sp[1]);
+      ui.stamp.style.transform = `translateX(${(1 - a) * 120 + z * 120}%) rotate(2deg)`;
+      const sl = pr(t, sp[0] + 0.55, sp[0] + 0.75, ease.in);
+      ui.stampSeal.style.opacity = sl > 0 ? 1 : 0;
+      ui.stampSeal.style.transform = `rotate(-12deg) scale(${lerp(2.4, 1, sl)})`;
+    }
+  }
+  // цветные слова в субтитрах: опасность — красным, числа и деньги — жёлтым
+  const DNG = /^(нельзя|никогда|никого|не открывай|стук|стуч|тьм|темнот|кромешн|мокр|дождевик|жёлт|капюшон|лица|страх|ужас|треск|парализ|жаль|паник|замёрз|захлопн|холодильн(ую|ой) камер)/i;
+  const HOT = /^(\d|пятьсот|баксов|долларов|наличными|правил|час(а|ов)?$|три$|тридцать|ноль|два$|двадцать|половине|четвёртого|пятнадцать)/i;
+  const subCache = new Map();
+  function colorSubs(text) {
+    if (subCache.has(text)) return subCache.get(text);
+    const out = text.split(/(\s+)/).map(w => {
+      const bare = w.replace(/^[«"(—–-]+/, '');
+      if (!bare.trim()) return w;
+      if (DNG.test(bare)) return `<span class="dng">${w}</span>`;
+      if (HOT.test(bare)) return `<span class="hot">${w}</span>`;
+      return w;
+    }).join('');
+    subCache.set(text, out); return out;
   }
 
   // субтитры не дублируем, когда реплика уже в пузыре/на экране
   const noSubs = [[0, 5.9], [65.9, 73.91], [221.38, 222.96], [439.34, 442.71], [571.81, 573.79], [575.09, 579.14], [286.6, 294.3], [351.9, 355.4], [390.1, 393.6], [461.6, 465.4], [622.4, END]];
-  return { duration: END, sfx, world, overlay, noSubs };
+  return { duration: END, sfx, world, overlay, noSubs, fx, remap, camFx, colorSubs };
 }
