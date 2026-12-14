@@ -9,7 +9,7 @@ description: Делает 3D-мультики в блочном стиле R6 (R
 - **Короткий скетч 9:16** (8–60 с): `templates/scene.html` + Timeline — разделы 1–6 ниже.
 - **Длинный ролик 16:9 под озвучку** (5–15 мин): раздел 7 «Длинный формат». Эталон — `cartoons/night-shift/`.
 
-Пайплайн: **сюжет → сцена (scene.html + roblox_rig.js) → проверочные кадры → рендер MP4**.
+Пайплайн: **сюжет → сцена (scene.html + roblox_rig.js + fx.js) → проверочные кадры → рендер MP4**. Киношная графика (AO, bloom, ACES, PCSS-тени, отражения, PBR) включена по умолчанию — раздел 2.2.
 Всё детерминированно: кадр — чистая функция от времени `t`, поэтому рендер не зависит от скорости машины.
 
 ## 0. Окружение (один раз на проект)
@@ -87,6 +87,42 @@ cp .claude/skills/roblox-cartoon/templates/{scene.html,roblox_rig.js,fx.js,rende
   плотная чёрная обводка (`-webkit-text-stroke` ≈ 12% кегля, `paint-order: stroke fill`) + тень; ключевые слова цветом (`.dng` красный, `.hot` жёлтый).
 - Безопасная зона: блок субтитров не ниже **15% высоты кадра** от нижнего края (16:9 — `bottom: calc(var(--u) * 15)`; 9:16 — `bottom: 18%`),
   чтобы его не перекрывали плеер и полоса прокрутки YouTube на телефоне.
+
+## 2.2 Киношная графика по умолчанию (стек)
+
+Стек: **Three.js r170 (чистый, без React/R3F) + Playwright + FFmpeg**, рендер через `render.mjs` (не Remotion): кадр — функция от `t`,
+`--jobs N` склеивается бесшовно. Всё ниже включается одной строкой и уже стоит в `templates/scene.html`:
+```js
+const cine = FX.createCinematic(THREE, renderer, scene, W, H, { env: 'night', envIntensity: 0.2 });   // до первого рендера
+cine.render(camera, { t, ...FX.moodAt(t, MOOD).post, glitch, dof, focus });                          // в __setTime
+```
+| Что просили (R3F/drei) | Что используем здесь | Где |
+|---|---|---|
+| `EffectComposer multisampling={4}` | HDR-таргет HalfFloat, MSAA 4, глубина — `createPost` | fx.js |
+| `<N8AO aoRadius={0.5} intensity={1.5}/>` | GTAO (three addons) в ½ разрешения по нашей глубине, `ao: 1.5`, `aoRadius` 1.6 studs (масштаб: персонаж ≈ 5.4) | `p.ao`, `aoDebug: 1` — показать карту |
+| `<Bloom mipmapBlur luminanceThreshold={1} intensity={0.8}/>` | mip-цепочка 5 уровней, порог 1, `bloom: 0.8` | светящимся: `toneMapped:false` + цвет/`emissiveIntensity` ×2–3 |
+| `<ToneMapping ACES_FILMIC/>` | ACES в финальном шейдере | всегда |
+| `<Vignette offset={0.2} darkness={0.6}/>` | та же формула, `vignette` = darkness; MOODS: 0.45 спокойно … 0.75 кульминация | `p.vignette` |
+| `<ChromaticAberration/>`, `<DepthOfField/>` по триггеру | `ca`/`glitch: FX.glitchAt(t, TURNS)`; `dof: 1, focus: FX.focusDistance(camera, [x,y,z])` на крупных планах | `p.*` |
+| `<SoftShadows size={25} samples={16}/>` | PCSS-патч теней `FX.enableSoftShadows` (тень у контакта резкая, дальше мягкая) | `shadowMap.type = PCFShadowMap` |
+| `<Environment preset="night" environmentIntensity={0.2}/>` | процедурный PMREM без скачивания HDRI: `night dawn sunset day city studio warehouse` | `FX.createEnvironment` |
+| `<fogExp2>` | `FogExp2`; цвет и плотность из пресета настроения (`createMoodRig`) | `setupEnvironment` — 0.0035 |
+| конусы объёмного света | `FX.createBeam` (мягкие края, Additive; `beam.pointAt()` — фонарик), `FX.createLightCones` | |
+| `<Sparkles count={40} scale={10} size={1.5} speed={0.2} opacity={0.3}/>` | `FX.createSparkles({ … , height: H })`, `sparkles.update(t)` | пыль в луче |
+| InstancedMesh дождь/снег | `FX.createSnow` (InstancedMesh), `FX.createRain` (штрихи) | |
+| `<MeshReflectorMaterial>` | `FX.createReflectiveFloor({ mask: FX.puddleMask(THREE) })` — размытые отражения по Френелю поверх пола (лужи/плитка) | +1 рендер сцены в 960×540 |
+| `<RoundedBox radius={0.04} smoothness={4}>` | `RoundedBoxGeometry` у всех частей персонажа и `createBlock` (4 сегмента) | roblox_rig.js |
+| PBR: `MeshPhysicalMaterial` clearcoat / высокий roughness стен | `RIG.material('plastic'|'glass'|'wet'|'metal'|'wall'|'cardboard'|'fabric'|'rubber', color)`; риг и блоки — plastic (clearcoat 0.8), большие плиты > 12 studs — матовые | |
+| `spring()` Remotion | `FX.spring(t, t0, {damping, stiffness, mass})`, `FX.springKeys`, `FX.springIn` (HUD), `RIG.lookSpring` (голова), `RIG.emotionPop` (смена эмоции) | вместо линейного lerp |
+| процедурное дыхание | встроено в `animate`/`transition`: `char.breath` 0 / 1 / 2 (тяжёлое) | автоматически |
+
+Цена на CPU (swiftshader, 1920×1080): ночная сцена со всем включённым ≈ **1.35 с/кадр** на процесс; из них AO ≈ 0.27, отражающий пол ≈ 0.16,
+PCSS ≈ 0.14, тени точечной лампы ≈ 0.1. На 10-минутный ролик с `--jobs 4` закладывай ≈ **2.5–3 ч** (без киношного стека было ≈ 1.5 ч).
+Черновики и контактные листы — `createCinematic(…, { quality: 'draft' })` (без AO и PCSS). Тени — только у активных источников,
+точечным лампам `castShadow` давай только в кадре (каждая — 6 рендеров теней).
+Пример: `examples/cinematic-night.html` (+ `examples/cinematic-night.jpg`).
+Грабли: огромный белый блик на полу — глянцевый материал на большой плоскости (делай `wall`/матовый); «пятно» на мокром полу от
+контрового — подними контровой; AO не видно — радиус мал для масштаба (смотри `aoDebug: 1`).
 
 ## 3. API roblox_rig.js
 
@@ -250,7 +286,7 @@ window.__setTime = async (t) => { story.update(t); post.render(scene, camera, st
 ```
 | Эффект | Параметр | Где применять |
 |---|---|---|
-| Плёнка: зерно + виньетка | `grain` 0.035, `vignette` 0.35 (по умолчанию) | всегда; CSS-зерно/виньетку тогда скрыть |
+| Плёнка: зерно + виньетка | `grain` 0.035, `vignette` 0.6 (darkness, offset 0.2; по умолчанию) | всегда; CSS-зерно/виньетку тогда скрыть |
 | Камера наблюдения | `cctv: 1` + HTML-слой `#cctv` (REC, «КАМ 01 · ЗАЛ», таймкод, уголки) | 4–6 статичных планов из угла под потолком (y≈8.5, fov 50–58); прячь часы/HUD на это время |
 | Нет сигнала | `noSignal: 1` + плашка «НЕТ СИГНАЛА» | после удара/обрыва света, 2–3 с, звук `static` |
 | Цифровой сбой | `glitch` 0…1 (огибающая `pulse(t, t0, dur)`) | 0.2–0.6 с на стингерах, скримерах, перемотке; звук `glitch` |
@@ -286,7 +322,7 @@ window.__setTime = async (t) => { story.update(t); post.render(scene, camera, st
 ```bash
 node render.mjs index.html --cues cues.json && python3 tools/audio.py cues.json voice/narration.wav mix.wav
 node render.mjs index.html --w 1920 --h 1080 --fps 24 --format jpeg --jobs 4 --crf 20 --preset medium \
-     --audio mix.wav --out renders/<slug>.mp4      # фоном; ≈0.3 с/кадр на 4 ядрах → 10 мин ролика ≈ 75–80 мин
+     --audio mix.wav --out renders/<slug>.mp4      # фоном; без киношного стека ≈ 75–90 мин на 10 мин ролика, с ним ≈ 2.5–3 ч (2.2)
 ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,nb_frames -of compact renders/<slug>.mp4
 ```
 `--jobs N` режет ролик на N кусков по кадрам, рендерит параллельно и склеивает без перекодирования.

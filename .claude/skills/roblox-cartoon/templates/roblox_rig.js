@@ -198,21 +198,49 @@ function createShirtTexture(color, print) {
 }
 
 // ───────────────────────── Материалы и меши ─────────────────────────
-const mat = (color, extra = {}) =>
-  new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.0, ...extra });
+/**
+ * PBR-материалы по типу поверхности:
+ *   plastic   — пластик персонажей и блоков: MeshPhysical, clearcoat 0.8, низкий roughness → блики на скруглённых гранях
+ *   glass     — стекло: прозрачный, clearcoat 1, roughness 0.05 (отражает Environment, без дорогого transmission)
+ *   wet       — мокрые поверхности/лужи/дождевик: clearcoat 1, roughness 0.15
+ *   metal     — металл: metalness 1, roughness 0.3
+ *   wall / cardboard / fabric — матовые: roughness 0.85–0.95
+ *   rubber    — резина/шины: roughness 0.8
+ * RIG.material('glass', '#bfe3ff', { opacity: 0.2 })
+ */
+export function material(kind = 'plastic', color = '#ffffff', extra = {}) {
+  switch (kind) {
+    case 'plastic': return new THREE.MeshPhysicalMaterial({ color, roughness: 0.38, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.28, ...extra });
+    case 'glass': return new THREE.MeshPhysicalMaterial({ color, roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05,
+      transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 1.5, ...extra });
+    case 'wet': return new THREE.MeshPhysicalMaterial({ color, roughness: 0.15, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, ...extra });
+    case 'metal': return new THREE.MeshStandardMaterial({ color, roughness: 0.3, metalness: 1, ...extra });
+    case 'wall': return new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0, ...extra });
+    case 'cardboard': return new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0, ...extra });
+    case 'fabric': return new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, ...extra });
+    case 'rubber': return new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0, ...extra });
+    default: return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0, ...extra });
+  }
+}
+// по умолчанию всё в риге — пластик (персонажи, аксессуары, блоки)
+const mat = (color, extra = {}) => material('plastic', color, extra);
 
 const box = (w, h, d, material, radius = 0.08) => {
-  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, radius), material);
+  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 4, radius), material);
   m.castShadow = true; m.receiveShadow = true;
   return m;
 };
 
 /** Блок-проп с studs сверху (кирпич, платформа, стена). */
-export function createBlock({ w = 4, h = 1, d = 2, color = COLORS.red, studs = true } = {}) {
-  const sideMat = mat(color);
-  const topMat = studs ? mat('#ffffff', { map: createStudsTexture(color, w, d) }) : sideMat;
+export function createBlock({ w = 4, h = 1, d = 2, color = COLORS.red, studs = true, kind = null } = {}) {
+  // небольшие блоки — глянцевый пластик; большие плоскости (пол, стены, платформы > 12 studs) — матовые, иначе ловят огромный блик
+  const k = kind || (Math.max(w, d) > 12 ? 'matte' : 'plastic');
+  const M = (c, extra) => k === 'plastic' ? mat(c, extra) : material(k === 'matte' ? 'default' : k, c, { roughness: 0.75, ...extra });
+  const sideMat = M(color);
+  const topMat = studs ? M('#ffffff', { map: createStudsTexture(color, w, d) }) : sideMat;
   // порядок граней BoxGeometry: +x, -x, +y, -y, +z, -z
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
+  // скруглённые грани (RoundedBox) — на рёбрах появляются блики; грани и порядок материалов как у BoxGeometry
+  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 4, Math.min(0.08, Math.min(w, h, d) * 0.04)), [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
   m.castShadow = true; m.receiveShadow = true;
   return m;
 }
@@ -675,8 +703,24 @@ export function applyPose(char, P) {
   j.root.position.set(...P.rootPos); j.root.rotation.set(...P.rootRot);
 }
 
-/** animate(char, 'walk', t, opts) — поставить позу. */
-export function animate(char, anim, t, opts = {}) { applyPose(char, poseOf(anim, t, opts)); }
+/**
+ * Постоянное процедурное дыхание поверх любой позы (~16 вдохов в минуту): грудь расширяется, плечи и голова чуть
+ * поднимаются, руки отходят от корпуса. Вызывается из animate/transition автоматически; сила — opts.breath или
+ * char.breath (по умолчанию 1; 0 — выкл., 2 — тяжёлое дыхание после бега/испуга). Фаза своя у каждого персонажа.
+ */
+export function breathe(char, t, amp = 1) {
+  const j = char.joints;
+  if (char._breathPhase === undefined) char._breathPhase = hash(String(char.name || '').length * 7.13 + (char.group.id || 0) * 0.37) * Math.PI * 2;
+  const rate = 0.26 + 0.12 * Math.max(0, amp - 1);
+  const b = Math.sin(t * Math.PI * 2 * rate + char._breathPhase) * amp;
+  j.shL.position.y = 3.75 + 0.03 * b; j.shR.position.y = 3.75 + 0.03 * b; j.neck.position.y = 4 + 0.025 * b;
+  j.torso.scale.set(1 + 0.008 * b, 1 + 0.01 * b, 1 + 0.03 * b);
+  j.shL.rotation.z -= 0.025 * b; j.shR.rotation.z += 0.025 * b;
+  j.neck.rotation.x -= 0.015 * b;
+}
+
+/** animate(char, 'walk', t, opts) — поставить позу (+ дыхание). */
+export function animate(char, anim, t, opts = {}) { applyPose(char, poseOf(anim, t, opts)); breathe(char, t, opts.breath ?? char.breath ?? 1); }
 
 /**
  * Переход между позами: от позы A к позе B за [start, end].
@@ -687,6 +731,39 @@ export function transition(char, t, start, end, a, b, fn = ease.inOut) {
   const [an, ao] = Array.isArray(a) ? a : [a, {}];
   const [bn, bo] = Array.isArray(b) ? b : [b, {}];
   applyPose(char, blendPose(poseOf(an, t, ao), poseOf(bn, t, bo), progress(t, start, end, fn)));
+  breathe(char, t, char.breath ?? 1);
+}
+
+/**
+ * Пружинный поворот головы по ключам (вместо линейного): keys = [[t, yaw, pitch], …]. Вызывать ПОСЛЕ animate.
+ * Голова «доезжает» с лёгким перелётом, как spring() в Remotion.
+ */
+export function lookSpring(char, t, keys, config = { damping: 12, stiffness: 120 }) {
+  const v = springValue(t, keys.map(([k, y, p = 0]) => [k, [y, p]]), config);
+  char.look(v[0], v[1]);
+}
+
+/** Смена эмоции с «подпрыгиванием» головы: times = моменты смены лица (tl.face). Вызывать ПОСЛЕ animate. */
+export function emotionPop(char, t, times, { amount = 0.09 } = {}) {
+  let k = 0;
+  for (const t0 of times) if (t >= t0 && t < t0 + 1.2) k += (1 - springRaw(t, t0, { damping: 9, stiffness: 260 })) * amount;
+  char.joints.head.scale.set(1 - k * 0.5, 1 + k, 1 - k * 0.5);
+}
+
+// Пружина (как spring() в Remotion) — та же формула, что FX.spring; здесь, чтобы риг не зависел от fx.js
+function springRaw(t, t0, { damping = 10, mass = 1, stiffness = 100 } = {}) {
+  const x = t - t0; if (x <= 0) return 0;
+  const w0 = Math.sqrt(stiffness / mass), z = damping / (2 * Math.sqrt(stiffness * mass));
+  if (z < 1) { const wd = w0 * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w0 * x) * (Math.cos(wd * x) + (z * w0 / wd) * Math.sin(wd * x)); }
+  return 1 - Math.exp(-w0 * x) * (1 + w0 * x);
+}
+export { springRaw as spring };
+/** Значение по ключам [[t, value|array], …] с пружинным переходом к каждому следующему ключу. */
+export function springValue(t, keys, config = {}) {
+  let i = 0; while (i + 1 < keys.length && t >= keys[i + 1][0]) i++;
+  const cur = keys[i][1]; if (i === 0) return cur;
+  const prev = springValue(keys[i][0], keys.slice(0, i), config), k = springRaw(t, keys[i][0], config);
+  return Array.isArray(cur) ? cur.map((v, j) => prev[j] + (v - prev[j]) * k) : prev + (cur - prev) * k;
 }
 
 /**
@@ -763,7 +840,7 @@ export class Timeline {
  */
 export function setupEnvironment(scene, { sky = COLORS.sky, fog = true } = {}) {
   scene.background = new THREE.Color(sky);
-  if (fog) scene.fog = new THREE.Fog(sky, 60, 180);
+  if (fog) scene.fog = new THREE.FogExp2(sky, 0.0035);   // экспоненциальный туман — глубина кадра
   const hemi = new THREE.HemisphereLight('#e8f0ff', '#5a6a4a', 0.55);
   const sun = new THREE.DirectionalLight('#fff3e0', 2.4);
   sun.position.set(30, 50, 20);

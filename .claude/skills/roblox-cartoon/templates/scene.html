@@ -79,7 +79,9 @@ stage.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, W / H, 0.1, 500);
 
-const post = FX.createPost(THREE, renderer, W, H);   // постобработка: зерно, виньетка, свечение, температура, глитч…
+// Киношная графика по умолчанию: мягкие тени (PCSS), окружение для отражений, AO, bloom, ACES, виньетка, зерно.
+// env: 'day' | 'dawn' | 'sunset' | 'night' | 'city' | 'studio' — по времени суток сцены.
+const cine = FX.createCinematic(THREE, renderer, scene, W, H, { env: 'day', envIntensity: 0.35 });
 const captionEl = document.getElementById('caption'), subsEl = document.getElementById('subs');
 // text может содержать <b class="hot">…</b> / <b class="dng">…</b> для подсветки слов
 function caption(text, el = captionEl) {
@@ -205,7 +207,7 @@ function update(t) {
 window.__duration = DURATION;
 window.__setTime = async (t) => {
   update(t);
-  post.render(scene, camera, fxParams);
+  cine.render(camera, fxParams);
   // ждём, пока браузер реально нарисует кадр (WebGL + HTML-оверлей)
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   return true;
@@ -213,7 +215,7 @@ window.__setTime = async (t) => {
 
 if (RENDER) {
   await document.fonts.ready;
-  update(0); post.render(scene, camera, fxParams);
+  update(0); cine.render(camera, fxParams);
   window.__ready = true;
 } else {
   const scrub = document.getElementById('scrub'), timeEl = document.getElementById('time'), playBtn = document.getElementById('play');
@@ -225,7 +227,7 @@ if (RENDER) {
   const loop = (now) => {
     const dt = (now - last) / 1000; last = now;
     if (playing) { t += dt; if (t > DURATION) t = 0; scrub.value = t; }
-    update(t); post.render(scene, camera, fxParams);
+    update(t); cine.render(camera, fxParams);
     timeEl.textContent = t.toFixed(2) + 's';
     requestAnimationFrame(loop);
   };
