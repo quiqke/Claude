@@ -211,7 +211,7 @@ export function buildStory(c) {
   });
   seg(manager, 587.1, 610, t => {
     if (t < 591.7) path(manager, t, [[587.1, 0, 15.5], [588.2, 0, 11.4], [591.4, 1.0, 1.0], [591.7, 1.0, 1.0, angTo(1, 1, 3.2, 3.6)]], { speed: 0.7 });
-    else { place(manager, 1.0, 0, 1.0, angTo(1, 1, 3.2, 3.6)); manager.animate(inR(t, 594.5, 597) ? 'give' : 'idle', t); }
+    else { place(manager, 1.0, 0, 1.0, angTo(1, 1, 3.2, 3.6)); manager.animate(inR(t, 594.5, 599.5) ? 'give' : 'idle', t); }
     manager.hold(c.coffee, 'L');
     if (t < 607.2) manager.hold(c.envelope, 'R');
     manager.setFace(t < 599 ? 'neutral' : t < 605.4 ? 'smile' : 'neutral');
@@ -230,7 +230,7 @@ export function buildStory(c) {
       suit.setFace(RIG.blinkAt(t, 3.1) ? 'blink' : 'tired'); tremble(suit, t, 1.1);
     } else if (t < 488.9) {
       place(suit, GUEST[0], 0, GUEST[1], Math.PI);
-      const P = poseOf('idle', t); P.shR = [-1.0, 0, 0.15]; applyPose(suit, P); suit.hold(c.key404, 'R');
+      const P = poseOf('idle', t); P.shR = [-1.0 - 0.25 * pr(t, 475.5, 477.2), 0, 0.15]; applyPose(suit, P); suit.hold(c.key404, 'R');
       if (t > 468.8) suit.look(0, 0.45 * pr(t, 468.8, 470) * (1 - pr(t, 476, 477.4)));
       suit.setFace(t < 471.1 ? 'neutral' : 'grin');
     } else {
@@ -258,7 +258,7 @@ export function buildStory(c) {
   // окно 4-го этажа
   seg(suit, 625.9, 652, t => {
     const W = out.lastWin;
-    place(suit, W.x, W.y - 2.5, 13.2, 0);
+    place(suit, W.x, W.y - 4.4, 13.2, 0);
     const P = poseOf('idle', t);
     if (t > 635.2) { P.shR = [-0.4 * pr(t, 635.2, 637.5) - 0.6, 0, 0.2]; }
     P.shL = [-2.6, 0, -0.35];
@@ -393,7 +393,7 @@ export function buildStory(c) {
   sh(433.6, 438.7, P3([0.6, 6.0, -4.2], HEAD(0, -0.55, 5.8), 30), P3([0.5, 6.0, -3.8], HEAD(0, -0.55, 5.8), 26), E(Lb, { focus: suit }));
   sh(438.7, 449.3, P3([0.5, 5.6, -1.6], HEAD(0.4, -4.6, 5.5), 30), P3([0.5, 5.6, -2.5], HEAD(0.4, -4.6, 5.5), 24), E(Lb, { focus: hero, ease: ease.linear }));
   sh(449.3, 452.3, P3([-3.9, 5.0, -5.6], [-2.9, 4.2, -3.85], 30), P3([-3.8, 4.8, -5.2], [-2.9, 4.2, -3.85], 24), E(Lb, { focus: [-2.9, 4.2, -3.85] }));
-  sh(452.3, 458.1, P3([-2.8, 6.4, -6.0], [-4.8, 6, -9.9], 40), P3([-3.4, 6.6, -6.8], [-4.8, 6, -9.9], 32), E(Lb, { focus: [-5, 6.4, -9.8] }));
+  sh(452.3, 458.1, P3([-2.8, 6.4, -6.0], [-4.8, 6, -9.9], 40), P3([-3.4, 6.6, -6.8], [-4.8, 6, -9.9], 32), E(Lb, { focus: [-5, 6.4, -9.8], exp: 1.6, fk: 10 }));
   sh(458.1, 460.1, P3([1.6, 4.3, -1.6], [0.2, 3.5, -2.6], 32), P3([1.4, 4.2, -1.9], [0.2, 3.5, -2.6], 28), E(Lb, { focus: [0.2, 3.6, -2.5] }));
   sh(460.1, 463.8, P3([-0.6, 5.5, -1.6], HEAD(0.4, -4.6, 5.5), 30), P3([-0.4, 5.5, -2.0], HEAD(0.4, -4.6, 5.5), 28), E(Lb, { focus: hero }));
   sh(463.8, 468.8, P3([2.4, 5.6, -4.4], HEAD(0, -0.55, 5.8), 32), P3([2.0, 5.6, -4.0], HEAD(0, -0.55, 5.8), 30), E(Lb, { focus: suit }));
@@ -508,8 +508,17 @@ export function buildStory(c) {
   re(354, 363.7, P3([-0.4, 3.84, -2.45], [-7, 3.5, -2.4], 28), P3([-1.2, 3.8, -2.45], [-7, 3.5, -2.35], 24), E(Lb, { focus: [-4.5, 3.5, -2], dof: 0.4, refl: true, ease: ease.linear }));
   re(363.7, 365.6, P3([-1.3, 3.8, -2.45], [-7, 3.5, -2.35], 18), P3([-1.4, 3.8, -2.45], [-7, 3.5, -2.35], 16), E(Lb, { focus: [-4.5, 3.5, -2], dof: 0.4, refl: true }));
   // ключ 404 в руке: камера привязана к ключу
-  re(477.4, 482.2, P3([1.2, 1.0, -2.4], [0, 0, 0], 30), P3([0.8, 0.7, -1.7], [0, 0, 0], 26), E(Lb, { track: c.key404, dof: 0.5 }));
-  re(482.2, 483.8, P3([0.5, 0.35, -1.0], [0, 0, 0], 22), P3([0.45, 0.3, -0.9], [0, 0, 0], 18), E(Lb, { track: c.key404, dof: 0.5 }));
+  re(477.4, 482.2, P3([0.2, 5.6, -4.8], [-1.3, 4.0, -2.5], 24), P3([-0.4, 5.2, -4.6], [-1.3, 4.0, -2.5], 18), E(Lb, { focus: [-1.3, 4.0, -2.5], hide: [hero], fk: 0.6, exp: 1.4, dof: 0.5, ease: ease.linear }));
+  re(482.2, 483.8, P3([-1.2, 4.6, -4.3], [-1.3, 4.0, -2.5], 18), P3([-1.4, 4.5, -4.2], [-1.3, 4.0, -2.5], 14), E(Lb, { focus: [-1.3, 4.0, -2.5], hide: [hero], fk: 0.6, exp: 1.4, dof: 0.6 }));
+  // вставки: часы, купюра, кулаки, пустая стойка, конверт
+  re(285.8, 293.5, P3([1.72, 4.15, -4.83], [2.2, 3.86, -3.3], 30), P3([1.85, 4.05, -4.45], [2.2, 3.86, -3.3], 24), E(Lb, { focus: [2.2, 3.86, -3.3], hide: [hero], ease: ease.linear }));
+  re(374.5, 378, ...HS({ ang: 0.55, dist: 5.6, dy: -0.6, ly: -0.9, push: 0.4 }), E(Lb, fH));
+  re(428.9, 433.6, P3([-4.2, 5.0, -2.6], [-0.6, 3.55, -2.3], 32), P3([-3.6, 4.7, -2.5], [-0.6, 3.55, -2.3], 28), E(Lb, { focus: [-0.6, 3.55, -2.3], fk: 0.5 }));
+  re(585, 587.1, P3([0.6, 9.5, 0.5], [0.3, 3.5, -3], 40), P3([0.6, 9, 0], [0.3, 3.5, -3], 36), E(Lb, { focus: [0.3, 3.5, -3], hide: [hero] }));
+  re(594.5, 599, P3([0.4, 0.8, 5.2], [0, 0.3, 0], 34), P3([0.3, 0.6, 4.0], [0, 0.2, 0], 30), E(Lb, { track: c.envelope, trackLocal: true, hide: [hero], dof: 0.6, fk: 0.3 }));
+  re(606.8, 608, P3([-5.4, 6.2, 8.6], [2.1, 4.0, 2.3], 40), P3([-4.6, 6.0, 7.9], [2.1, 4.0, 2.3], 34), E(Lb, { focus: [2.1, 4.0, 2.3] }));
+  re(635.2, 637.7, P3([34, 33, 29], [34, 33, 14.7], 20), P3([34, 33, 31], [34, 32.6, 14.7], 22), E(Ex, { focus: [34, 33, 14.7], ease: ease.linear }));
+  re(637.7, 639.4, P3([34, 33, 31], [34, 32.4, 14.7], 22), P3([30, 24, 46], [14, 8, 18], 32), E(Ex, { dof: 0.2 }));
   re(628.7, 635.2, P3([0, 0.5, 14], [0, -0.2, 0], 22), P3([0, 0.4, 9], [0, -0.3, 0], 20), E(Ex, { track: c.key404Big, dof: 0.3, ease: ease.linear }));
   shots.sort((a, b) => a.t0 - b.t0);
 
@@ -614,7 +623,9 @@ export function buildStory(c) {
     if (dc !== deskClockVal) { lobby.setClock(dc); deskClockVal = dc; }
     lobby.setMonitor(t >= BOOM && t < 562.5 ? 'off' : inR(t, 449.3, 500.3) ? 'frozen' : 'on');
     lobby.bill.visible = inR(t, 431.2, 562.5);
-    c.key404Desk.visible = inR(t, 459.2, 463.8); c.key404Desk.position.set(0.6, 3.55, -0.9);
+    c.key404Desk.visible = inR(t, 459.2, 463.8) || inR(t, 477.4, 483.8);
+    if (t < 470) { c.key404Desk.position.set(0.6, 3.55, -0.9); c.key404Desk.rotation.set(-Math.PI / 2, 0, 0); c.key404.visible = true; }
+    else { c.key404Desk.position.set(-1.3, 4.0, -2.5); c.key404Desk.rotation.set(0, 0, 0); c.key404Desk.lookAt(-0.8, 5.0, -4.5); c.key404.visible = !inR(t, 477.4, 483.8); }
     lobby.toy.visible = inR(t, 329.7, 394.2);
     // ключ на стойке: верхний левый крючок пустеет
     lobby.rackKeys[0].visible = !(t > 455.6 && t < 562.5);
@@ -680,7 +691,7 @@ export function buildStory(c) {
     const cur = inR(t, 625.9, 652) ? pr(t, 625.9, 628.4) : 0;
     out.curtainL.position.x = out.lastWin.x - 0.9 - 1.5 * cur; out.curtainR.position.x = out.lastWin.x + 0.9 + 0.5 * cur;
     out.curtainL.scale.x = 1 - 0.6 * cur;
-    c.key404Big.visible = inR(t, 628.7, 652); c.key404Big.position.set(out.lastWin.x - 0.9, out.lastWin.y + 0.7, 14.45);
+    c.key404Big.visible = inR(t, 628.7, 652); c.key404Big.position.set(out.lastWin.x - 0.9, out.lastWin.y + 0.4, 14.4);
     // ── обочина
     road.lampLight.intensity = 260 * FX.flicker(t, 0.12, 2); road.sky.intensity = 0.6;
     // ── машины

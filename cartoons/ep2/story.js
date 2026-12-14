@@ -62,6 +62,7 @@ export async function init({ THREE, scene, camera, renderer, cine }) {
   const coffee = new THREE.Group(); { const cup = mk(new THREE.CylinderGeometry(0.28, 0.22, 0.75, 14), '#f2efe8'); coffee.add(cup); const lid = mk(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 14), '#3a2a20'); lid.position.y = 0.4; coffee.add(lid); }
   coffee.position.set(0, -0.15, 0.3);
   const envelope = mk(new THREE.BoxGeometry(1.1, 0.6, 0.08), '#e9dfc4'); envelope.position.set(0, -0.2, 0.35);
+  for (let i = 0; i < 3; i++) { const b = mk(new THREE.BoxGeometry(0.92, 0.3, 0.02), '#8fbf86'); b.position.set(-0.04 + i * 0.04, 0.3 + i * 0.03, -0.02 + i * 0.02); b.rotation.z = (i - 1) * 0.06; envelope.add(b); }
   const bill100 = mk(new THREE.BoxGeometry(1.0, 0.45, 0.03), '#8fbf86'); bill100.position.set(0, -0.15, 0.3); bill100.rotation.x = Math.PI / 2;
   const key404 = new THREE.Group(); { const tag = mk(new THREE.BoxGeometry(0.5, 0.75, 0.07), '#C9A24A', { metalness: 0.9, roughness: 0.3 }); key404.add(tag);
     const lbl = RIG.createLabel({ w: 0.42, h: 0.3, bg: '#C9A24A', color: '#2a1a0c', font: 'bold 160px Oswald', text: '404' }); lbl.position.z = 0.04; key404.add(lbl);
@@ -119,7 +120,9 @@ export async function init({ THREE, scene, camera, renderer, cine }) {
     const p = pr(tw, sh.t0, sh.t1, sh.ease || ease.inOut);
     v1.set(...sh.from.pos).lerp(v2.set(...sh.to.pos), p); camera.position.copy(v1);
     const look = tmp.set(...sh.from.look).lerp(v2.set(...sh.to.look), p).clone();
-    if (sh.track) { const w = new THREE.Vector3(); sh.track.getWorldPosition(w); camera.position.add(w); look.add(w); }
+    if (sh.track) { const w = new THREE.Vector3(); sh.track.getWorldPosition(w);
+      if (sh.trackLocal) { const q = new THREE.Quaternion(); sh.track.getWorldQuaternion(q); camera.position.applyQuaternion(q); look.applyQuaternion(q); }
+      camera.position.add(w); look.add(w); }
     // крупный план персонажа: не ближе, чем «голова + плечи» (высота кадра ≈ 3.8 studs)
     if (sh.pull && sh.focus && sh.focus.group) {
       const fov0 = lerp(sh.from.fov || 40, sh.to.fov || sh.from.fov || 40, p);
@@ -141,6 +144,7 @@ export async function init({ THREE, scene, camera, renderer, cine }) {
     else focus = camera.position.distanceTo(look);
     // мир (свет, двери, реквизит, настроение)
     S.world(tw, { camera, look });
+    if (sh.hide) for (const h of sh.hide) (h.group || h).visible = false;
     // ключевой на объекте плана: точка фокуса (голова персонажа / точка / взгляд), сбоку-сверху от камеры
     const fk = S.faceKey ? S.faceKey(tw, sh) : null;
     if (fk && fk.k > 0) {
@@ -150,7 +154,7 @@ export async function init({ THREE, scene, camera, renderer, cine }) {
       const dir = camera.position.clone().sub(fp); const d = dir.length(); dir.normalize();
       const side = new THREE.Vector3(dir.z, 0, -dir.x).normalize();
       faceKey.position.copy(fp).addScaledVector(dir, Math.min(4.5, d * 0.65)).addScaledVector(side, 2.2).add(new THREE.Vector3(0, 2.2, 0));
-      faceKey.intensity = fk.k * ((f && f.group && f.group.userData.keyMul) || 1); faceKey.color.set(fk.color || '#ffe6c8'); faceKey.visible = true;
+      faceKey.intensity = fk.k * (sh.fk ?? 1) * ((f && f.group && f.group.userData.keyMul) || 1); faceKey.color.set(fk.color || '#ffe6c8'); faceKey.visible = true;
     } else faceKey.visible = false;
     // слои
     const cur = subs.find(s => t >= s.t0 && t < s.t1);

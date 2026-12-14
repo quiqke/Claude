@@ -433,7 +433,10 @@ export function buildOutside(scene) {
   const windows4 = []; let lastWin = null;
   for (const [fi, y] of [[2, 17], [3, 25], [4, 33], [5, 41]]) for (let c = 0; c < 9; c++) {
     const x = -34 + c * 8.5;
-    bx(4.4, 5.4, 0.3, trimM, x, y, 14.55, O, false);
+    if (fi === 4 && c === 8) {   // рама без заглушки: за стеклом комната
+      bx(4.4, 0.4, 0.3, trimM, x, y + 2.5, 14.6, O, false); bx(4.4, 0.4, 0.3, trimM, x, y - 2.5, 14.6, O, false);
+      bx(0.4, 5.4, 0.3, trimM, x - 2.0, y, 14.6, O, false); bx(0.4, 5.4, 0.3, trimM, x + 2.0, y, 14.6, O, false);
+    } else bx(4.4, 5.4, 0.3, trimM, x, y, 14.55, O, false);
     const w = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 4.6), winM); w.position.set(x, y, 14.72); O.add(w);
     bx(0.15, 4.6, 0.1, trimM, x, y, 14.75, O, false);
     if (fi === 4 && c < 8) {   // заколочены
@@ -451,8 +454,8 @@ export function buildOutside(scene) {
   const roomLight = new THREE.PointLight('#ffd9a0', 0, 8, 1.4); roomLight.position.set(lastWin.x, lastWin.y + 1.6, 12.2); O.add(roomLight);
   lastWin.glass.material = new THREE.MeshPhysicalMaterial({ color: '#cfe0ff', roughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false });
   const curtainM = RIG.material('fabric', '#7b2430');
-  const curtainL = bx(1.85, 4.6, 0.12, curtainM, lastWin.x - 0.9, lastWin.y, 14.55, O, false);
-  const curtainR = bx(1.85, 4.6, 0.12, curtainM, lastWin.x + 0.9, lastWin.y, 14.55, O, false);
+  const curtainL = bx(1.85, 4.6, 0.12, curtainM, lastWin.x - 0.9, lastWin.y, 14.25, O, false);
+  const curtainR = bx(1.85, 4.6, 0.12, curtainM, lastWin.x + 0.9, lastWin.y, 14.25, O, false);
   // вывеска на фасаде
   const hotelSign = RIG.createLabel({ w: 22, h: 3.2, bg: '#1b120c', emissive: true, draw: (g, W, H2) => {
     g.fillStyle = '#1b120c'; g.fillRect(0, 0, W, H2); g.strokeStyle = '#c9a24a'; g.lineWidth = 10; g.strokeRect(10, 10, W - 20, H2 - 20);
