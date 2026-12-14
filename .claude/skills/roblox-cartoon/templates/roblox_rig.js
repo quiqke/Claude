@@ -170,6 +170,14 @@ export function createFaceTexture(expr = 'smile') {
         gr.addColorStop(0, '#000'); gr.addColorStop(0.75, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)');
         g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
       break;
+    case 'grin':      // улыбка «до ушей» — неестественно широкая, с зубами (жуткий гость)
+    case 'blackeyes': // то же + глаза полностью чёрные, без бликов
+      if (expr === 'grin') { eye(L, Y, 12, 24); eye(R, Y, 12, 24); }
+      else { for (const x of [L, R]) { g.beginPath(); g.ellipse(x, Y - 2, 26, 34, 0, 0, Math.PI * 2); g.fill(); } }
+      g.fillStyle = '#111'; g.beginPath(); g.moveTo(6, 150); g.quadraticCurveTo(128, 236, 250, 150); g.quadraticCurveTo(128, 196, 6, 150); g.fill();
+      g.fillStyle = '#f4f1e8';
+      for (let i = 0; i < 12; i++) { const x = 30 + i * 17, y = 150 + 46 * Math.sin(Math.PI * (x - 6) / 244) * 0.62; g.fillRect(x, y - 2, 10, 12); }
+      break;
     case 'smile':
     default:
       eye(L, Y); eye(R, Y);

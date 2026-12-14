@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Pinewood Hotel — 3 Rules</title>
+<style>
+.clean #subs, .clean #clock, .clean #rule, .clean #sticker, .clean #phone, .clean #title, .clean #card, .clean #cctv, .clean #stamp, .clean #nosig, .clean #binder, .clean #post { display: none !important; }
+  @font-face { font-family: Rubik; src: url(fonts/Rubik.ttf); font-weight: 300 900; }
+  @font-face { font-family: Caveat; src: url(fonts/Caveat.ttf); font-weight: 400 700; }
+  @font-face { font-family: Oswald; src: url(fonts/Oswald-700-cyrillic.woff2) format('woff2'); font-weight: 700; unicode-range: U+0400-04FF; }
+  @font-face { font-family: Oswald; src: url(fonts/Oswald-700-latin.woff2) format('woff2'); font-weight: 700; unicode-range: U+0000-00FF, U+2000-206F; }
+  @font-face { font-family: 'JetBrains Mono'; src: url(fonts/JetBrainsMono.ttf); font-weight: 400 800; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Rubik, Arial, sans-serif; }
+  #stage { position: relative; margin: 0 auto; overflow: hidden; --u: calc(var(--h) / 100); }
+  canvas { display: block; width: 100%; height: 100%; }
+  .layer { position: absolute; inset: 0; pointer-events: none; }
+  #vignette, #grain { display: none; }   /* зерно и виньетка — в шейдере fx.js */
+  #vignette { background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%); }
+  #grain { opacity: .07; mix-blend-mode: overlay;
+    background-image: repeating-radial-gradient(circle at 17% 32%, #fff 0 1px, transparent 1px 3px), repeating-radial-gradient(circle at 71% 64%, #000 0 1px, transparent 1px 4px); }
+  #tint { background: #000; opacity: 0; }
+  #flash { background: #fff; opacity: 0; }
+  #redpulse { background: radial-gradient(ellipse at 50% 50%, rgba(180,0,0,0) 40%, rgba(170,0,0,.55) 100%); opacity: 0; }
+  /* Субтитры */
+  #subs { position: absolute; left: 10%; right: 10%; bottom: calc(var(--u) * 12); text-align: center;
+    font: 800 calc(var(--u) * 5.2) / 1.18 Rubik, Arial; color: #fff;
+    -webkit-text-stroke: calc(var(--u) * .5) #000; paint-order: stroke fill;
+    text-shadow: 0 calc(var(--u) * .35) 0 #000; }
+  #subs .hot { color: #FFE14D; }
+  /* Часы */
+  #clock { position: absolute; right: calc(var(--u) * 3); top: calc(var(--u) * 3); padding: calc(var(--u) * .9) calc(var(--u) * 1.8);
+    background: rgba(8,10,14,.78); border: calc(var(--u) * .3) solid #2d3340; border-radius: calc(var(--u) * 1.2);
+    font: 800 calc(var(--u) * 5) 'JetBrains Mono', monospace; color: #66FF9A; letter-spacing: calc(var(--u) * .2);
+    text-shadow: 0 0 calc(var(--u) * 1.2) rgba(102,255,154,.7); display: flex; align-items: center; gap: calc(var(--u) * 1.2); }
+  #clock .lbl { font: 700 calc(var(--u) * 1.8) Rubik; color: #9aa3b5; letter-spacing: 0; text-shadow: none; line-height: 1.1; }
+  #clock.red { color: #FF4B4B; text-shadow: 0 0 calc(var(--u) * 1.6) rgba(255,60,60,.9); border-color: #6a1f1f; }
+  /* Правило n/3 */
+  #rule { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 3); padding: calc(var(--u) * .9) calc(var(--u) * 1.8);
+    background: #FFE45C; color: #2a2100; font: 700 calc(var(--u) * 3.3) Caveat, cursive; border-radius: calc(var(--u) * .5);
+    box-shadow: 0 calc(var(--u) * .6) calc(var(--u) * 1.5) rgba(0,0,0,.5); transform: rotate(-2deg); max-width: 34%; line-height: 1.05; }
+  #rule b { font: 800 calc(var(--u) * 2) Rubik; display: block; color: #8a6d00; letter-spacing: .05em; }
+  /* Страница из красной папки (правила) */
+  #binder { position: absolute; left: 50%; top: 7%; width: calc(var(--u) * 92); margin-left: calc(var(--u) * -46); padding: calc(var(--u) * 3.4) calc(var(--u) * 5) calc(var(--u) * 3.4) calc(var(--u) * 8);
+    background: repeating-linear-gradient(#f4efe2 0 calc(var(--u) * 4.4), #b9c7d8 calc(var(--u) * 4.4) calc(var(--u) * 4.55)), #f4efe2; color: #1b2340;
+    font: 700 calc(var(--u) * 3.7) / 1.19 Caveat, cursive; box-shadow: 0 calc(var(--u) * 1.4) calc(var(--u) * 4) rgba(0,0,0,.7); transform-origin: 50% 0;
+    border-left: calc(var(--u) * 1.6) solid #B3262A; }
+  #binder::before { content: ''; position: absolute; left: calc(var(--u) * 6); top: 0; bottom: 0; border-left: calc(var(--u) * .25) solid #e06a6a; }
+  #binder h2 { margin: 0 0 calc(var(--u) * 1.2); font: 700 calc(var(--u) * 4.6) Oswald, Impact; letter-spacing: .06em; color: #B3262A; text-align: center; }
+  #binder p { margin: 0 0 calc(var(--u) * 1.3); transition: none; }
+  #binder p b { font-family: Oswald, Impact; color: #B3262A; margin-right: .3em; }
+  #binder p.hl { background: linear-gradient(transparent 55%, rgba(255,70,50,.35) 55%); }
+  #binder p.dim { opacity: .28; }
+  /* Телефон */
+  #phone { position: absolute; width: calc(var(--u) * 42); height: calc(var(--u) * 84); left: 50%; top: 8%; margin-left: calc(var(--u) * -21);
+    background: #111; border-radius: calc(var(--u) * 5); box-shadow: 0 0 0 calc(var(--u) * .6) #2b2f36, 0 calc(var(--u) * 2) calc(var(--u) * 6) rgba(0,0,0,.7); }
+  #phone .scr { position: absolute; inset: calc(var(--u) * 1.6); border-radius: calc(var(--u) * 3.6); background: #E9EEF4; overflow: hidden; }
+  #phone .bar { background: #2C63B8; color: #fff; font: 700 calc(var(--u) * 2.4) Rubik; padding: calc(var(--u) * 3.6) calc(var(--u) * 2) calc(var(--u) * 1.5); }
+  #phone .bar small { display: block; font-weight: 400; font-size: calc(var(--u) * 1.6); opacity: .8; }
+  #phone .msg { margin: calc(var(--u) * 1.4) calc(var(--u) * 1.6); padding: calc(var(--u) * 1.4) calc(var(--u) * 1.8); background: #fff; border-radius: calc(var(--u) * 2);
+    font: 400 calc(var(--u) * 2.1) / 1.25 Rubik; color: #222; box-shadow: 0 calc(var(--u) * .3) calc(var(--u) * .6) rgba(0,0,0,.12); }
+  #phone .msg b { color: #2C63B8; display: block; font-size: calc(var(--u) * 1.7); margin-bottom: calc(var(--u) * .4); }
+  #phone .msg.ad { background: #FFF6C9; border: calc(var(--u) * .35) solid #F2C200; }
+  #phone .msg.ad .big { font: 800 calc(var(--u) * 3.6) Rubik; color: #C4281C; display: block; margin-top: calc(var(--u) * .6); }
+  #phone .assistant { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, #2a3f8f, #0b0f24); color: #fff; text-align: center;
+    font: 800 calc(var(--u) * 9) 'JetBrains Mono'; display: flex; flex-direction: column; justify-content: center; }
+  #phone .assistant small { font: 600 calc(var(--u) * 2.4) Rubik; opacity: .85; margin-top: calc(var(--u) * 2); }
+  #phone .post { margin: calc(var(--u) * 1.6); padding: calc(var(--u) * 2) calc(var(--u) * 2.2); background: #fff; border-radius: calc(var(--u) * 1.6);
+    font: 400 calc(var(--u) * 2.2) / 1.3 Rubik; color: #222; box-shadow: 0 calc(var(--u) * .3) calc(var(--u) * .8) rgba(0,0,0,.15); }
+  #phone .post .tag { display: inline-block; background: #E0322B; color: #fff; font: 800 calc(var(--u) * 1.7) Rubik; padding: calc(var(--u) * .3) calc(var(--u) * 1); border-radius: calc(var(--u) * .6); letter-spacing: .06em; }
+  #phone .post h3 { margin: calc(var(--u) * 1) 0; font: 800 calc(var(--u) * 3.1) / 1.1 Rubik; color: #111; }
+  #phone .post .row { display: flex; justify-content: space-between; border-top: 1px solid #e3e6ea; padding: calc(var(--u) * .9) 0; font-weight: 600; }
+  #phone .post .row.on { background: #FFF3B0; }
+  #phone .post .pay { font: 800 calc(var(--u) * 4.4) Rubik; color: #18A34A; text-align: center; margin-top: calc(var(--u) * 1); }
+  #phone .notif { margin: calc(var(--u) * 1.6); padding: calc(var(--u) * 1.6) calc(var(--u) * 2); background: rgba(30,30,34,.92); color: #fff; border-radius: calc(var(--u) * 2);
+    font: 600 calc(var(--u) * 2.1) / 1.25 Rubik; }
+  #phone .notif b { display: block; color: #FF6B5E; font-size: calc(var(--u) * 1.7); letter-spacing: .06em; margin-bottom: calc(var(--u) * .4); }
+  #phone .pod { position: absolute; inset: 0; background: linear-gradient(#2b1a4a, #0e0a1c); color: #fff; text-align: center; padding-top: 30%; font: 700 calc(var(--u) * 2.6) Rubik; }
+  #phone .pod .art { width: 60%; aspect-ratio: 1; margin: 0 auto calc(var(--u) * 3); border-radius: calc(var(--u) * 2); background: radial-gradient(circle at 30% 30%, #ff8a3d, #8a1f6b 60%, #2a0f3a); }
+  #phone .pod .bar2 { height: calc(var(--u) * .6); background: #554a70; margin: calc(var(--u) * 3) 12%; border-radius: 99px; overflow: hidden; }
+  #phone .pod .bar2 i { display: block; height: 100%; background: #fff; }
+  /* Крупный текст / карточки */
+  #title { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; color: #fff;
+    font: 700 calc(var(--u) * 11) / 1.02 Oswald, Impact, sans-serif; text-transform: uppercase;
+    -webkit-text-stroke: calc(var(--u) * .7) #000; paint-order: stroke fill; text-shadow: 0 calc(var(--u) * .8) 0 #000; }
+  #title .y { color: #FFE14D; } #title .r { color: #FF4040; } #title small { display: block; font-size: .45em; color: #fff; }
+  #card { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; color: #fff;
+    font: 700 calc(var(--u) * 8) Oswald, Impact; letter-spacing: .08em; text-shadow: 0 0 calc(var(--u) * 2) rgba(0,0,0,.8); }
+
+  #subs .dng { color: #FF5A4D; }
+  /* Камера наблюдения */
+  #cctv { font: 700 calc(var(--u) * 3) 'JetBrains Mono', monospace; color: #E8FFE8; text-shadow: 0 0 calc(var(--u) * .4) #000, 0 0 calc(var(--u) * 1) rgba(0,0,0,.7); }
+  #cctv .c { position: absolute; width: calc(var(--u) * 7); height: calc(var(--u) * 7); border: calc(var(--u) * .45) solid rgba(232,255,232,.85); }
+  #cctv .tl { left: calc(var(--u) * 4); top: calc(var(--u) * 4); border-right: 0; border-bottom: 0; }
+  #cctv .tr { right: calc(var(--u) * 4); top: calc(var(--u) * 4); border-left: 0; border-bottom: 0; }
+  #cctv .bl { left: calc(var(--u) * 4); bottom: calc(var(--u) * 4); border-right: 0; border-top: 0; }
+  #cctv .br { right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); border-left: 0; border-top: 0; }
+  #cctv .rec { position: absolute; left: calc(var(--u) * 6.5); top: calc(var(--u) * 6); }
+  #cctv .rec i { display: inline-block; width: calc(var(--u) * 2.2); height: calc(var(--u) * 2.2); border-radius: 50%; background: #FF2D2D; margin-right: calc(var(--u) * 1); vertical-align: -6%; box-shadow: 0 0 calc(var(--u) * 1) #f00; }
+  #cctv .cam { position: absolute; left: calc(var(--u) * 6.5); top: calc(var(--u) * 10.5); font-size: calc(var(--u) * 2.4); opacity: .9; }
+  #cctv .ts { position: absolute; right: calc(var(--u) * 6.5); top: calc(var(--u) * 6); text-align: right; }
+  #cctv .ts small { display: block; font-size: calc(var(--u) * 2.2); opacity: .85; }
+  #nosig { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: calc(var(--u) * 1.6) calc(var(--u) * 4);
+    background: #000; color: #fff; font: 800 calc(var(--u) * 5.5) 'JetBrains Mono', monospace; letter-spacing: .12em; }
+  /* Штамп правила */
+  #stamp { position: absolute; right: 6%; top: 20%; width: calc(var(--u) * 58); padding: calc(var(--u) * 2.4) calc(var(--u) * 3);
+    background: linear-gradient(#FFE760, #F9D93E); color: #2b2b2b; font: 700 calc(var(--u) * 3.6) / 1.1 Caveat, cursive;
+    box-shadow: 0 calc(var(--u) * 1.2) calc(var(--u) * 3) rgba(0,0,0,.6); }
+  #stamp b { display: block; font: 800 calc(var(--u) * 2.2) Rubik; color: #8a6d00; letter-spacing: .08em; margin-bottom: calc(var(--u) * .6); }
+  #stamp .seal { position: absolute; right: calc(var(--u) * -2); bottom: calc(var(--u) * -5); padding: calc(var(--u) * .6) calc(var(--u) * 2);
+    font: 700 calc(var(--u) * 6) Oswald, Impact; letter-spacing: .06em; border: calc(var(--u) * .8) solid; border-radius: calc(var(--u) * 1);
+    background: rgba(255,255,255,.12); transform: rotate(-12deg); }
+  #stamp .seal.ok { color: #18A34A; border-color: #18A34A; }
+  #stamp .seal.bad { color: #E01E1E; border-color: #E01E1E; }
+  .hidden { display: none !important; }
+  #hud { position: fixed; left: 10px; bottom: 10px; right: 10px; display: flex; gap: 10px; align-items: center; z-index: 9;
+         color: #fff; font: 13px monospace; background: rgba(0,0,0,.55); padding: 8px 10px; border-radius: 8px; }
+  #hud input { flex: 1; }
+  body.render #hud { display: none; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="stage">
+  <div class="layer" id="vignette"></div>
+  <div class="layer" id="grain"></div>
+  <div class="layer" id="redpulse"></div>
+  <div id="rule" class="hidden"></div>
+  <div id="clock" class="hidden"><span class="lbl">NIGHT<br>SHIFT</span><span class="v">00:00</span></div>
+  <div id="binder" class="hidden"><h2>RULES OF THE NIGHT DESK</h2>
+    <p><b>1.</b> If the phone rings from Room 208, answer it. Tell them: “Fresh towels are on the way.” Never ask who is speaking.</p>
+    <p><b>2.</b> At 2:00 AM the elevator will come down to the lobby. Do NOT look inside. Keep your eyes on the desk until the doors close.</p>
+    <p><b>3.</b> Never let anyone check into Room 404. The hotel has no Room 404.</p>
+  </div>
+  <div id="phone" class="hidden"><div class="scr"></div></div>
+  <div id="card" class="hidden"></div>
+  <div id="title" class="hidden"></div>
+  <div class="layer hidden" id="cctv"><div class="c tl"></div><div class="c tr"></div><div class="c bl"></div><div class="c br"></div>
+    <div class="rec"><i></i>REC</div><div class="cam"></div><div class="ts"></div></div>
+  <div id="nosig" class="hidden">NO SIGNAL</div>
+  <div id="stamp" class="hidden"><b></b><span class="txt"></span><div class="seal"></div></div>
+  <div id="subs"></div>
+  <div class="layer" id="tint"></div>
+  <div class="layer" id="flash"></div>
+</div>
+<div id="hud">
+  <button id="play">⏸</button>
+  <input id="scrub" type="range" min="0" max="1" step="0.01" value="0">
+  <span id="time">0.00s</span>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { init } from './story.js';
+import { createCinematic } from './fx.js';
+
+// ═════════════════════ Протокол рендера (не трогать) ═════════════════════
+const params = new URLSearchParams(location.search);
+const RENDER = params.get('render') === '1';
+const W = +params.get('w') || 1920, H = +params.get('h') || 1080;
+if (RENDER) document.body.classList.add('render');
+if (params.get('clean') === '1') document.body.classList.add('clean');   // кадр без слоёв — для превью/обложки
+const stage = document.getElementById('stage');
+const fit = () => {
+  const k = RENDER ? 1 : Math.min(innerWidth / W, innerHeight / H);
+  stage.style.width = W * k + 'px'; stage.style.height = H * k + 'px';
+  stage.style.setProperty('--h', H * k + 'px');
+};
+fit(); addEventListener('resize', fit);
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });   // сглаживание — в MSAA-таргете постобработки
+renderer.setPixelRatio(1);
+renderer.setSize(W, H, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 600);
+await document.fonts.load('700 20px Rubik'); await document.fonts.load('700 20px Caveat');
+await document.fonts.load('700 20px Oswald'); await document.fonts.load('800 20px "JetBrains Mono"');
+const cine = createCinematic(THREE, renderer, scene, W, H, { env: 'night', envIntensity: 0.25, quality: params.get('q') === 'draft' ? 'draft' : 'final' });
+const story = await init({ THREE, scene, camera, renderer, W, H, cine });
+const DURATION = story.duration;
+const draw = (t) => cine.render(camera, story.fx(t));
+
+// ═════════════════════ Цикл / протокол (не трогать) ═════════════════════
+window.__duration = DURATION;
+window.__sfx = story.sfx || [];
+window.__setTime = async (t) => {
+  story.update(t);
+  draw(t);
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  return true;
+};
+if (RENDER) {
+  await document.fonts.ready;
+  story.update(0); draw(0);
+  window.__ready = true;
+} else {
+  const scrub = document.getElementById('scrub'), timeEl = document.getElementById('time'), playBtn = document.getElementById('play');
+  scrub.max = DURATION;
+  let playing = true, t = +(params.get('t') || 0), last = performance.now();
+  const audio = new Audio('voice/narration.wav');
+  playBtn.onclick = () => { playing = !playing; playBtn.textContent = playing ? '⏸' : '▶'; if (!playing) audio.pause(); };
+  scrub.oninput = () => { t = +scrub.value; audio.currentTime = t; };
+  addEventListener('keydown', e => { if (e.code === 'Space') playBtn.click(); });
+  addEventListener('click', () => { if (playing) { audio.currentTime = t; audio.play().catch(() => {}); } }, { once: true });
+  const loop = (now) => {
+    const dt = (now - last) / 1000; last = now;
+    if (playing) { t += dt; if (t > DURATION) t = 0; scrub.value = t; }
+    story.update(t); draw(t);
+    timeEl.textContent = t.toFixed(2) + 's';
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  window.__ready = true;
+}
+</script>
+</body>
+</html>
