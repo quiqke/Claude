@@ -756,19 +756,25 @@ export class Timeline {
 }
 
 // ───────────────────────── Окружение ─────────────────────────
-/** Свет + небо + туман в стиле «игровой» сцены. Возвращает { sun, hemi }. */
+/**
+ * Свет + небо + туман в стиле «игровой» сцены. Возвращает { sun, hemi, fill, rim }.
+ * Стандарт: никакого плоского яркого ambient — слабый hemi + солнце с мягкими тенями + заполняющий + контровой.
+ * Для настроений по сюжету (спокойно / напряжение / кульминация / темнота / рассвет) — createMoodRig + MOODS из fx.js.
+ */
 export function setupEnvironment(scene, { sky = COLORS.sky, fog = true } = {}) {
   scene.background = new THREE.Color(sky);
   if (fog) scene.fog = new THREE.Fog(sky, 60, 180);
-  const hemi = new THREE.HemisphereLight('#ffffff', '#5a7a4a', 1.1);
-  const sun = new THREE.DirectionalLight('#ffffff', 2.2);
+  const hemi = new THREE.HemisphereLight('#e8f0ff', '#5a6a4a', 0.55);
+  const sun = new THREE.DirectionalLight('#fff3e0', 2.4);
   sun.position.set(30, 50, 20);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const sc = sun.shadow.camera; sc.left = sc.bottom = -40; sc.right = sc.top = 40; sc.near = 1; sc.far = 150;
-  sun.shadow.bias = -0.0005;
-  scene.add(hemi, sun);
-  return { sun, hemi };
+  sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; sun.shadow.radius = 4;
+  const fill = new THREE.DirectionalLight('#cfe0ff', 0.45); fill.position.set(-30, 18, 25);      // без теней
+  const rim = new THREE.DirectionalLight('#ffffff', 0.7); rim.position.set(-10, 25, -45);         // контровой — отделяет силуэты от фона
+  scene.add(hemi, sun, fill, rim);
+  return { sun, hemi, fill, rim };
 }
 
 /** Блочное дерево. */
@@ -788,12 +794,17 @@ export function createTree({ height = 6, color = COLORS.grass } = {}) {
  * draw(g, W, H) — свой рисунок; или text + опции. Размер в studs: w × h. Возвращает Mesh (лицо смотрит в +Z).
  */
 export function createLabel({ w = 4, h = 1, text = '', bg = '#fff', color = '#111', font = 'bold 120px Arial, sans-serif',
-  px = 256, draw = null, emissive = false, doubleSide = false } = {}) {
+  px = 256, draw = null, emissive = false, doubleSide = false, pad = 0.1 } = {}) {
   const c = document.createElement('canvas'); c.width = Math.round(px * w / h); c.height = px;
   const g = c.getContext('2d');
   if (bg) { g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); }
   if (draw) draw(g, c.width, c.height);
-  else if (text) { g.fillStyle = color; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c.width / 2, c.height / 2 + px * 0.04); }
+  else if (text) {
+    // текст всегда вписывается: перенос по словам + уменьшение шрифта, отступ pad от краёв (доля меньшей стороны)
+    const m = /^(.*?)(\d+)px\s+(.+)$/.exec(font) || [null, 'bold ', '120', 'Arial, sans-serif'];
+    const p = Math.round(Math.min(c.width, c.height) * pad);
+    fitText(g, text, p, p, c.width - 2 * p, c.height - 2 * p, { color, weight: m[1].trim() || 'normal', family: m[3], max: +m[2] });
+  }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const material = emissive
     ? new THREE.MeshBasicMaterial({ map: tex, transparent: !bg, side: doubleSide ? THREE.DoubleSide : THREE.FrontSide, toneMapped: false })
@@ -802,6 +813,104 @@ export function createLabel({ w = 4, h = 1, text = '', bg = '#fff', color = '#11
   m.receiveShadow = true;
   m.userData.canvas = c; m.userData.redraw = (fn) => { fn(g, c.width, c.height); tex.needsUpdate = true; };
   return m;
+}
+
+/**
+ * Вписать текст в прямоугольник canvas (x, y, w, h): перенос по словам ('\n' — принудительный),
+ * шрифт уменьшается от max до min, пока всё не влезет по ширине и высоте. Возвращает итоговый размер шрифта.
+ * Используй для ВСЕХ надписей на 3D-пропсах (этикетки, таблички, экраны, записки) — текст не обрежется и не налезет.
+ */
+export function fitText(g, text, x, y, w, h, { family = 'Arial, sans-serif', weight = 'bold', max = 120, min = 10, lineHeight = 1.12,
+  color = '#111', align = 'center', valign = 'middle', stroke = null, strokeWidth = 0.12 } = {}) {
+  const wrap = (size) => {
+    g.font = `${weight} ${size}px ${family}`;
+    const lines = [];
+    for (const para of String(text).split('\n')) {
+      let cur = '';
+      for (const word of para.split(/\s+/)) {
+        const tryL = cur ? cur + ' ' + word : word;
+        if (g.measureText(tryL).width <= w || !cur) cur = tryL; else { lines.push(cur); cur = word; }
+      }
+      lines.push(cur);
+    }
+    return lines;
+  };
+  let size = max, lines = wrap(size);
+  while (size > min && (lines.length * size * lineHeight > h || lines.some(l => g.measureText(l).width > w))) { size = Math.max(min, Math.floor(size * 0.92)); lines = wrap(size); }
+  g.textAlign = align; g.textBaseline = 'middle';
+  const total = lines.length * size * lineHeight;
+  let cy = valign === 'top' ? y + size * lineHeight / 2 : valign === 'bottom' ? y + h - total + size * lineHeight / 2 : y + (h - total) / 2 + size * lineHeight / 2;
+  const cx = align === 'left' ? x : align === 'right' ? x + w : x + w / 2;
+  for (const l of lines) {
+    if (stroke) { g.lineJoin = 'round'; g.lineWidth = size * strokeWidth; g.strokeStyle = stroke; g.strokeText(l, cx, cy + size * 0.04); }
+    g.fillStyle = color; g.fillText(l, cx, cy + size * 0.04);
+    cy += size * lineHeight;
+  }
+  return size;
+}
+
+/**
+ * Процедурная текстура (детерминированная, без файлов) — чтобы не было стерильных однотонных поверхностей.
+ * kind: 'tile' | 'wood' | 'asphalt' | 'brick' | 'concrete' | 'linoleum'. repeat — повтор на поверхности [u, v].
+ * Возвращает CanvasTexture; tex.userData.roughness — рекомендованная шероховатость материала (плитка с лёгким глянцем ≈ 0.35).
+ *   floor.material = new THREE.MeshStandardMaterial({ map: proceduralTexture('tile', { repeat: [12, 8] }), roughness: 0.35 });
+ */
+export function proceduralTexture(kind = 'tile', { size = 512, repeat = [1, 1], seed = 1, base = null, accent = null } = {}) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d');
+  let k = seed * 9301 + 49297;
+  const rnd = () => { k = (k * 1103515245 + 12345) % 2147483648; return k / 2147483648; };
+  const speck = (n, cols, rmax, a) => { for (let i = 0; i < n; i++) { g.globalAlpha = a * (0.4 + rnd() * 0.6); g.fillStyle = cols[Math.floor(rnd() * cols.length)];
+    g.beginPath(); g.arc(rnd() * size, rnd() * size, 0.5 + rnd() * rmax, 0, Math.PI * 2); g.fill(); } g.globalAlpha = 1; };
+  let rough = 0.8;
+  if (kind === 'tile') {
+    const n = 4, s = size / n; rough = 0.35;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const v = 0.94 + rnd() * 0.06; g.fillStyle = base || '#e9e6df'; g.fillRect(i * s, j * s, s, s);
+      g.fillStyle = `rgba(0,0,0,${(1 - v) * 1.2})`; g.fillRect(i * s, j * s, s, s);
+      const gr = g.createLinearGradient(i * s, j * s, i * s + s, j * s + s); gr.addColorStop(0, 'rgba(255,255,255,.10)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(i * s, j * s, s, s);
+    }
+    speck(900, ['#8a8478', '#b8b2a6'], 1.2, 0.25);
+    g.strokeStyle = accent || '#9d978c'; g.lineWidth = size / 128;
+    for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * s, 0); g.lineTo(i * s, size); g.stroke(); g.beginPath(); g.moveTo(0, i * s); g.lineTo(size, i * s); g.stroke(); }
+  } else if (kind === 'wood') {
+    rough = 0.6; const planks = 4, s = size / planks;
+    for (let i = 0; i < planks; i++) {
+      const tone = 0.85 + rnd() * 0.3; g.fillStyle = base || '#8a5a32'; g.fillRect(0, i * s, size, s);
+      g.fillStyle = `rgba(${tone > 1 ? '255,230,200' : '0,0,0'},${Math.abs(1 - tone) * 0.6})`; g.fillRect(0, i * s, size, s);
+      for (let l = 0; l < 14; l++) { g.strokeStyle = `rgba(40,20,5,${0.08 + rnd() * 0.12})`; g.lineWidth = 1 + rnd() * 2; const y = i * s + rnd() * s, a = rnd() * 6;
+        g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= size; x += 16) g.lineTo(x, y + Math.sin(x / 40 + a) * 3); g.stroke(); }
+      g.fillStyle = 'rgba(30,15,5,.55)'; g.fillRect(0, i * s, size, size / 170);
+      g.fillRect(((i * 0.37 + rnd()) % 1) * size, i * s, size / 170, s);
+    }
+  } else if (kind === 'asphalt') {
+    rough = 0.95; g.fillStyle = base || '#3a3c40'; g.fillRect(0, 0, size, size);
+    speck(5000, ['#2a2c2f', '#55575b', '#6b6d70', '#1f2022'], 1.6, 0.6);
+    g.strokeStyle = 'rgba(15,15,18,.6)'; g.lineWidth = 1.5;
+    for (let i = 0; i < 3; i++) { g.beginPath(); let x = rnd() * size, y = rnd() * size; g.moveTo(x, y); for (let j = 0; j < 8; j++) { x += (rnd() - 0.5) * 60; y += (rnd() - 0.3) * 50; g.lineTo(x, y); } g.stroke(); }
+  } else if (kind === 'brick') {
+    rough = 0.9; g.fillStyle = accent || '#bdb3a4'; g.fillRect(0, 0, size, size);
+    const rows = 8, bh = size / rows, bw = size / 4;
+    for (let r = 0; r < rows; r++) for (let i = -1; i < 5; i++) {
+      const x = i * bw + (r % 2) * bw / 2, t = 0.8 + rnd() * 0.35;
+      g.fillStyle = base || '#9c4a32'; g.fillRect(x + 3, r * bh + 3, bw - 6, bh - 6);
+      g.fillStyle = `rgba(${t > 1 ? '255,200,170' : '0,0,0'},${Math.abs(1 - t) * 0.7})`; g.fillRect(x + 3, r * bh + 3, bw - 6, bh - 6);
+    }
+    speck(1500, ['#5a2a1c', '#c87a5a'], 1.3, 0.3);
+  } else if (kind === 'concrete') {
+    rough = 0.9; g.fillStyle = base || '#9a9a96'; g.fillRect(0, 0, size, size);
+    for (let i = 0; i < 40; i++) { const r = 20 + rnd() * 90;
+      g.globalAlpha = 0.06; g.fillStyle = rnd() < 0.5 ? '#6f6f6b' : '#c0c0ba'; g.beginPath(); g.arc(rnd() * size, rnd() * size, r, 0, Math.PI * 2); g.fill(); }
+    g.globalAlpha = 1; speck(2500, ['#7a7a76', '#b5b5b0'], 1, 0.35);
+  } else if (kind === 'linoleum') {
+    rough = 0.45; g.fillStyle = base || '#c8c2b0'; g.fillRect(0, 0, size, size);
+    speck(3000, ['#a8a290', '#e0dac8', accent || '#7d9a8c'], 2.2, 0.35);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(repeat[0], repeat[1]); tex.anisotropy = 8;
+  tex.userData.roughness = rough;
+  return tex;
 }
 
 /** Прозрачность для всего объекта (0 — скрыт). Материалы клонируются при первом вызове, чтобы не задеть соседей. */

@@ -7,15 +7,21 @@
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Arial, sans-serif; }
   #stage { position: relative; margin: 0 auto; }
   canvas { display: block; width: 100%; height: 100%; }
-  /* Субтитры/хук поверх кадра — попадают в рендер (Playwright снимает всю страницу) */
-  #caption {
-    position: absolute; left: 6%; right: 6%; top: 9%;
+  /* Хук сверху + субтитры снизу — попадают в рендер (Playwright снимает всю страницу).
+     Стандарт: крупный жирный шрифт (+25–30% от прежней базы), плотная чёрная обводка + тень, ключевые слова цветом,
+     безопасная зона: субтитры не ниже 15% высоты от нижнего края (в 9:16 — 18%, там ещё кнопки Shorts/TikTok). */
+  #caption, #subs {
+    position: absolute; left: 6%; right: 6%;
     text-align: center; color: #fff; font-weight: 900;
-    font-size: calc(var(--h) * 0.042); line-height: 1.15;
-    -webkit-text-stroke: calc(var(--h) * 0.004) #000; paint-order: stroke fill;
-    text-shadow: 0 calc(var(--h) * 0.004) 0 #000;
+    font-size: calc(var(--h) * 0.054); line-height: 1.15;
+    -webkit-text-stroke: calc(var(--h) * 0.0065) #000; paint-order: stroke fill;
+    text-shadow: 0 calc(var(--h) * 0.005) 0 #000, 0 0 calc(var(--h) * 0.012) rgba(0,0,0,.6);
     opacity: 0; transition: none; pointer-events: none;
   }
+  #caption { top: 9%; }
+  #subs { bottom: 18%; font-size: calc(var(--h) * 0.046); }
+  #caption .hot, #subs .hot { color: #FFE14D; }   /* числа, деньги, важное */
+  #caption .dng, #subs .dng { color: #FF5A4D; }   /* опасность */
   #hud { position: fixed; left: 10px; bottom: 10px; right: 10px; display: flex; gap: 10px; align-items: center;
          color: #fff; font: 13px monospace; background: rgba(0,0,0,.55); padding: 8px 10px; border-radius: 8px; }
   #hud input { flex: 1; }
@@ -31,7 +37,7 @@
 </script>
 </head>
 <body>
-<div id="stage"><div id="caption"></div></div>
+<div id="stage"><div id="caption"></div><div id="subs"></div></div>
 <div id="hud">
   <button id="play">⏸</button>
   <input id="scrub" type="range" min="0" max="1" step="0.001" value="0">
@@ -41,6 +47,7 @@
 <script type="module">
 import * as THREE from 'three';
 import * as RIG from './roblox_rig.js';
+import * as FX from './fx.js';
 const { COLORS, ease, progress, lerp, Timeline } = RIG;
 
 // ═════════════════════ Протокол рендера (не трогать) ═════════════════════
@@ -60,7 +67,7 @@ const fit = () => {
 };
 fit(); addEventListener('resize', fit);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });   // сглаживание — MSAA в fx.js
 renderer.setPixelRatio(1);
 renderer.setSize(W, H, false);
 renderer.shadowMap.enabled = true;
@@ -72,11 +79,14 @@ stage.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, W / H, 0.1, 500);
 
-const captionEl = document.getElementById('caption');
-function caption(text) {
-  if (captionEl.textContent !== (text || '')) captionEl.textContent = text || '';
-  captionEl.style.opacity = text ? 1 : 0;
+const post = FX.createPost(THREE, renderer, W, H);   // постобработка: зерно, виньетка, свечение, температура, глитч…
+const captionEl = document.getElementById('caption'), subsEl = document.getElementById('subs');
+// text может содержать <b class="hot">…</b> / <b class="dng">…</b> для подсветки слов
+function caption(text, el = captionEl) {
+  if (el.innerHTML !== (text || '')) el.innerHTML = text || '';
+  el.style.opacity = text ? 1 : 0;
 }
+let fxParams = { t: 0 };   // update(t) кладёт сюда параметры кадра для post.render
 
 /** Камера по ключам: [{t, pos:[x,y,z], look:[x,y,z]}], плавная интерполяция между ключами. */
 function cameraKeys(keys) {
@@ -175,11 +185,19 @@ const captions = [
 
 const DURATION = 12; // секунды; можно tl.duration
 
+// Настроение по сюжету (FX.MOODS: calm / tension / climax / dark / dawn) и «удары» под тряску камеры
+const MOOD = [[0, 'calm']];      // напр. [[0,'calm'], [20,'tension'], [41,'climax'], [44,'dark'], [55,'dawn']]
+const HITS = [9.35];             // падение → короткая тряска
+const GLITCH = [];               // повороты сюжета → глитч 0.2 с
+
 function update(t) {
   tl.update(t);
   cam(t);
+  FX.applyCameraFx(camera, t, { sway: 0.6, hits: HITS });   // лёгкое «дыхание» + тряска на ударах
   const c = captions.find(c => t >= c.start && t < c.end);
   caption(c ? c.text : null);
+  const g = FX.glitchAt(t, GLITCH);
+  fxParams = { t, ...FX.moodAt(t, MOOD, { fade: 0.8 }).post, glitch: g };
 }
 // ═════════════════════ конец сцены ═════════════════════
 
@@ -187,7 +205,7 @@ function update(t) {
 window.__duration = DURATION;
 window.__setTime = async (t) => {
   update(t);
-  renderer.render(scene, camera);
+  post.render(scene, camera, fxParams);
   // ждём, пока браузер реально нарисует кадр (WebGL + HTML-оверлей)
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   return true;
@@ -195,7 +213,7 @@ window.__setTime = async (t) => {
 
 if (RENDER) {
   await document.fonts.ready;
-  update(0); renderer.render(scene, camera);
+  update(0); post.render(scene, camera, fxParams);
   window.__ready = true;
 } else {
   const scrub = document.getElementById('scrub'), timeEl = document.getElementById('time'), playBtn = document.getElementById('play');
@@ -207,7 +225,7 @@ if (RENDER) {
   const loop = (now) => {
     const dt = (now - last) / 1000; last = now;
     if (playing) { t += dt; if (t > DURATION) t = 0; scrub.value = t; }
-    update(t); renderer.render(scene, camera);
+    update(t); post.render(scene, camera, fxParams);
     timeEl.textContent = t.toFixed(2) + 's';
     requestAnimationFrame(loop);
   };

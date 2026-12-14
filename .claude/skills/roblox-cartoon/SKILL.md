@@ -27,7 +27,7 @@ ffmpeg -version            # должен быть в PATH
 
 ```bash
 mkdir -p cartoons/<slug>
-cp .claude/skills/roblox-cartoon/templates/{scene.html,roblox_rig.js,render.mjs} cartoons/<slug>/
+cp .claude/skills/roblox-cartoon/templates/{scene.html,roblox_rig.js,fx.js,render.mjs} cartoons/<slug>/
 ```
 
 Редактируй **только** блок `СЦЕНА — редактируйте ниже … конец сцены` в `scene.html`.
@@ -43,6 +43,50 @@ cp .claude/skills/roblox-cartoon/templates/{scene.html,roblox_rig.js,render.mjs}
 - Одна реплика ≤ 22 символов в строке, ≤ 2 строк; держится ≥ 1.5 с.
 - Смена плана камеры каждые 2–4 с; панчлайн — крупным планом.
 - Главное действие держи в центральных 60% кадра (сверху и снизу его перекрывает интерфейс TikTok).
+
+## 2.1 Стандарт визуала, света и камеры (применять ВСЕГДА, по умолчанию)
+
+Каждая новая сцена и каждый рендер обязаны соответствовать этим правилам. Инструменты — в `templates/fx.js` и `templates/roblox_rig.js`.
+(Пайплайн — Three.js + Playwright, без Remotion; «настроение из director.json» здесь = трек `MOOD` в сцене/script.js.)
+
+**1. Свет и атмосфера — по настроению этапа истории**
+- Никакого плоского яркого `AmbientLight`. Слабый hemi + ключевой с мягкими тенями (`PCFSoftShadowMap`, `shadow.radius`) + заполняющий + контровой.
+  `castShadow/receiveShadow` — у персонажей, мебели, ключевых пропсов (в `roblox_rig` уже включено).
+- Трек настроения: `const MOOD = [[0,'calm'], [95,'tension'], [300,'climax'], [310,'dark'], [520,'dawn']]`;
+  `const m = FX.moodAt(t, MOOD, { fade: 2 })` → `rig.apply(m.light, { t, target, camera })` (`FX.createMoodRig`) и `post.render(…, { t, ...m.post, … })`.
+  | Этап | Пресет | Что даёт |
+  |---|---|---|
+  | спокойное начало / экспозиция | `calm` | сбалансированный свет, читаемые цвета |
+  | напряжение / ночь / мистика | `tension` | холодный сине-зелёный, приглушённо, виньетка, лёгкая аберрация |
+  | кульминация / скример / угроза | `climax` | общий свет резко вниз, мерцание ламп (`flicker`), сильный контровой; за антагонистом — `FX.createBacklight` (обводка силуэта) |
+  | отключение света | `dark` | **никогда не 100% чёрный**: тёмно-синий контур, блики на полу, `lift` в постобработке держит тени тёмно-синими |
+  | развязка / утро / финал | `dawn` | контрастный тёплый золотой. Ч/б-фильтры на финал не ставить (ч/б — только для коротких вставок-воспоминаний) |
+  Скример — смена пресета с `fade: 0`; остальное — плавно 1.5–3 с.
+- Локальные источники свечения: неон, экраны, лампы, фонари — `MeshBasicMaterial` с `toneMapped:false` и цветом ×2–3
+  (`mat.color.setScalar(2.5)` / `createLabel({ emissive:true })` + `material.color.setScalar(2.5)`) → их подхватывает `bloom` (порог 1.4).
+  Блики на полу — глянцевая плитка (`roughness ≈ 0.35`).
+
+**2. Текстуры, детализация, текст на пропсах**
+- Без стерильных однотонных поверхностей: `RIG.proceduralTexture('tile'|'wood'|'asphalt'|'brick'|'concrete'|'linoleum', { repeat:[u,v] })`
+  (+ `tex.userData.roughness`). В каждой локации 2–3 фоновых элемента: постеры, таблички, мелкий мусор, провода, коробки.
+- Текст на CanvasTexture — **только через вписывание**: `createLabel({ text })` делает это сам (перенос + уменьшение шрифта, отступ `pad` 10%);
+  в своих `draw(g, W, H)` используй `RIG.fitText(g, text, x, y, w, h, { family, weight, max, min })`. Проверяй стоп-кадром крупно: ничего не обрезано и не налезает.
+
+**3. Камера и пост-эффекты**
+- Камера не стоит полностью статично дольше 3–4 с: медленный наезд внутри плана (`shot(…, P(a), P(b))` с разными точками), смена ракурса, перебивка на реакцию.
+  `FX.lintShots(shots)` перечислит нарушения (CCTV-планы помечай `cctv:true` — им можно).
+- В напряжённых сценах — «дыхание» с рук: `FX.applyCameraFx(camera, t, { sway: 0.6–1, hits })` после `lookAt`.
+- Удары, падения, резкие звуки, скримеры — короткая тряска: `hits: [t, [t, силa]]` (`FX.shakeAt`, 0.45 с с затуханием). Время удара = время звука в `__sfx`.
+- Сюжетные повороты, мистика, смена интонации — глитч + аберрация на 0.15–0.25 с: `glitch: FX.glitchAt(t, TURNS, 0.2)`; звук `glitch`.
+- Плёночное зерно всегда (`grain` 0.035 по умолчанию в `createPost`).
+
+**4. HUD и субтитры под мобильный YouTube**
+- HUD (часы, миникарта, стикеры правил, счётчики) реагирует на сюжет: в критические моменты мигает, дрожит, подсвечивается красным —
+  `FX.hudAlert(t, [[t0, t1], …], el)`. Только от `t`, **никаких CSS-анимаций и transition** (в рендере они идут по реальным часам и рвут склейку `--jobs`).
+- Субтитры: крупный жирный шрифт (на 25–30% больше прежней базы: 16:9 — `font: 800 calc(var(--u) * 5.6)`; 9:16 — `calc(var(--h) * .046)`),
+  плотная чёрная обводка (`-webkit-text-stroke` ≈ 12% кегля, `paint-order: stroke fill`) + тень; ключевые слова цветом (`.dng` красный, `.hot` жёлтый).
+- Безопасная зона: блок субтитров не ниже **15% высоты кадра** от нижнего края (16:9 — `bottom: calc(var(--u) * 15)`; 9:16 — `bottom: 18%`),
+  чтобы его не перекрывали плеер и полоса прокрутки YouTube на телефоне.
 
 ## 3. API roblox_rig.js
 
@@ -201,7 +245,8 @@ python -I tools/subs.py <project> --max-chars 46 --max-dur 4.5   # → subs.json
 import { createPost } from './fx.js';
 const post = createPost(THREE, renderer, W, H);
 window.__setTime = async (t) => { story.update(t); post.render(scene, camera, story.fx(t)); … };
-// story.fx(t) → { t, grain, vignette, cctv, glitch, ca, sepia, bw, whip, noSignal, exposure }
+// story.fx(t) → { t, grain, vignette, cctv, glitch, ca, sepia, bw, whip, noSignal, exposure, bloom, temp, sat, lift }
+// база кадра — FX.moodAt(t, MOOD).post (раздел 2.1), поверх — эффекты событий
 ```
 | Эффект | Параметр | Где применять |
 |---|---|---|
@@ -214,6 +259,9 @@ window.__setTime = async (t) => { story.update(t); post.render(scene, camera, st
 | Быстрый поворот | `whip` ±1 в окне ±0.2 с вокруг склейки | смена места/сцены; звук `swing` |
 | Молния | `exposure: 1 + 0.35·L` + подсветка луны/фона в `world` | дождь, раз в 10–20 с; гром `thunder`/`thunder_far` через 0.5–1 с |
 | «Удар» зумом | `S.camFx(t) → { fov: 1-0.12e, shake }` | хиты/стингеры (не на CCTV-планах) |
+| Свечение | `bloom` 0.15–0.5 (из пресета) | неон, экраны, лампы, фонари (emissive ×2–3) |
+| Температура / насыщенность | `temp` −1…1, `sat` | задаёт пресет настроения; руками — только для особых вставок |
+| «Пол» темноты | `lift: [r,g,b]` | тёмно-синие тени, кадр никогда не 100% чёрный |
 
 Атмосфера (сцены): `createDust(THREE, box, n)` — пыль в зале (`update(t, opacity)`), `createLightCones(THREE, [[x,y,z]…])` —
 конусы под лампами (только когда лампы горят; днём выключать), `createRain(THREE, box, n)` — штрихи дождя снаружи (видны в окнах).
