@@ -598,6 +598,17 @@ export function buildStory(c) {
     lobby.setLights({ chand, sconce: chand, lamp, emergency, win, amb });
     // рассвет: тёплый свет сквозь фасадные окна
     if (t > 562.5 && set === 'lobby') { rig.key.visible = true; rig.key.intensity = 2.6; rig.key.color.set('#ffc27a'); rig.key.position.set(look.x - 8, look.y + 14, look.z + 40); }
+    // ── ЯРКИЙ СТИЛЬ: холодная насыщенная база (синий/фиолетовый) + тёплый золотой ключ на персонажах и стойке
+    { const danger = inR(t, BOOM, 562.5), dawn = t > 562.5, night = !dawn;
+      rig.hemi.visible = true; rig.hemi.intensity = danger ? 1.15 : (dawn && (set === 'out' || set === 'road')) ? 0.85 : 1.3;
+      rig.hemi.color.set(danger ? '#a070ff' : dawn ? '#9cc4ff' : '#6ea8ff'); rig.hemi.groundColor.set(danger ? '#6a2a40' : '#5c4033');
+      if (!(dawn && (set === 'lobby' || set === 'out'))) {
+        rig.key.visible = true; rig.key.intensity = danger ? 1.3 : 1.5; rig.key.color.set(danger ? '#ffb48a' : '#fff0d6');
+        rig.key.position.set(look.x + 9, look.y + 24, look.z + 16);
+      } else rig.key.intensity = Math.min(rig.key.intensity, 2.0);
+      rig.fill.intensity = 0.7; rig.fill.color.set(danger ? '#ff4d8a' : night ? '#6a5cff' : '#a8c0ff');
+      rig.rim.intensity = 1.4; rig.rim.color.set(danger ? '#ff9ab0' : '#c8dcff');
+      if (c.scene.fog) { c.scene.fog.density *= 0.25; c.scene.fog.color.lerp(c.scene.background, 0.7); } }
     lobby.floorRefl.visible = set === 'lobby';
     lobby.deskRefl.visible = !!sh.refl;
     out.puddles.visible = set === 'out';
@@ -712,7 +723,7 @@ export function buildStory(c) {
   }
   function scene_bg(set, t) {
     const bg = c.scene.background;
-    if (set === 'out' || set === 'road') bg.set(t > 562 ? '#d9a77a' : '#070b16'); else bg.set('#05070d');
+    if (set === 'out' || set === 'road') bg.set(t > 562 ? '#ffc896' : '#2a3f8f'); else bg.set(inR(t, BOOM, 562.5) ? '#3a1a4a' : '#1e2a6a');
     if (c.scene.fog && (set === 'out' || set === 'road') && t > 562) { c.scene.fog.color.set('#e0b48a'); c.scene.fog.density = 0.004; }
   }
 
@@ -894,5 +905,11 @@ export function buildStory(c) {
     if (inR(t, 293.5, 397.7)) return { k: 4.5, color: '#b8c8ff' };
     return { k: 5, color: '#ffe2c0' };
   }
-  return { duration: END, sfx, world, overlay, noSubs, fx, remap, camFx, colorSubs, faceKey };
+  // fill/rim на каждом персонаже (story.js): тёплый фронтальный + яркий контровой; в аварийном свете — розово-красный
+  function charLight(t, sh) {
+    if (inR(t, BOOM, 562.5)) return { fill: 3.5, rim: 11, fillColor: '#ffc0a8', rimColor: '#ff7a9a' };
+    if (t > 562.5) return { fill: 3, rim: 8, fillColor: '#ffe0b8', rimColor: '#fff0d0' };
+    return { fill: 2.5, rim: 10, fillColor: '#ffe2bf', rimColor: '#b8d0ff' };
+  }
+  return { duration: END, sfx, world, overlay, noSubs, fx, remap, camFx, colorSubs, faceKey, charLight };
 }

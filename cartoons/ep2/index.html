@@ -22,11 +22,11 @@
   #flash { background: #fff; opacity: 0; }
   #redpulse { background: radial-gradient(ellipse at 50% 50%, rgba(180,0,0,0) 40%, rgba(170,0,0,.55) 100%); opacity: 0; }
   /* Субтитры */
-  #subs { position: absolute; left: 10%; right: 10%; bottom: calc(var(--u) * 12); text-align: center;
-    font: 800 calc(var(--u) * 5.2) / 1.18 Rubik, Arial; color: #fff;
-    -webkit-text-stroke: calc(var(--u) * .5) #000; paint-order: stroke fill;
-    text-shadow: 0 calc(var(--u) * .35) 0 #000; }
-  #subs .hot { color: #FFE14D; }
+  #subs { position: absolute; left: 8%; right: 8%; bottom: 15%; text-align: center;
+    font: 900 calc(var(--u) * 6.4) / 1.14 Rubik, Arial; color: #fff; letter-spacing: .01em;
+    -webkit-text-stroke: calc(var(--u) * 1.1) #000; paint-order: stroke fill;
+    text-shadow: 0 calc(var(--u) * .5) 0 #000, 0 0 calc(var(--u) * 1.6) rgba(0,0,0,.65); }
+  #subs .hot { color: #FFE14D; text-shadow: 0 calc(var(--u) * .5) 0 #000, 0 0 calc(var(--u) * 2.2) rgba(255,200,40,.75); }
   /* Часы */
   #clock { position: absolute; right: calc(var(--u) * 3); top: calc(var(--u) * 3); padding: calc(var(--u) * .9) calc(var(--u) * 1.8);
     background: rgba(8,10,14,.78); border: calc(var(--u) * .3) solid #2d3340; border-radius: calc(var(--u) * 1.2);
@@ -86,7 +86,7 @@
   #card { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; color: #fff;
     font: 700 calc(var(--u) * 8) Oswald, Impact; letter-spacing: .08em; text-shadow: 0 0 calc(var(--u) * 2) rgba(0,0,0,.8); }
 
-  #subs .dng { color: #FF5A4D; }
+  #subs .dng { color: #FF4D5E; text-shadow: 0 calc(var(--u) * .5) 0 #000, 0 0 calc(var(--u) * 2.2) rgba(255,60,80,.75); }
   /* Камера наблюдения */
   #cctv { font: 700 calc(var(--u) * 3) 'JetBrains Mono', monospace; color: #E8FFE8; text-shadow: 0 0 calc(var(--u) * .4) #000, 0 0 calc(var(--u) * 1) rgba(0,0,0,.7); }
   #cctv .c { position: absolute; width: calc(var(--u) * 7); height: calc(var(--u) * 7); border: calc(var(--u) * .45) solid rgba(232,255,232,.85); }
@@ -182,7 +182,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 600);
 await document.fonts.load('700 20px Rubik'); await document.fonts.load('700 20px Caveat');
 await document.fonts.load('700 20px Oswald'); await document.fonts.load('800 20px "JetBrains Mono"');
-const cine = createCinematic(THREE, renderer, scene, W, H, { env: 'night', envIntensity: 0.25, quality: params.get('q') === 'draft' ? 'draft' : 'final' });
+const cine = createCinematic(THREE, renderer, scene, W, H, { env: 'night', envIntensity: 0.7, bloomThreshold: 1.8, quality: params.get('q') === 'draft' ? 'draft' : 'final' });
 const story = await init({ THREE, scene, camera, renderer, W, H, cine });
 const DURATION = story.duration;
 const draw = (t) => cine.render(camera, story.fx(t));

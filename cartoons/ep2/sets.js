@@ -34,7 +34,7 @@ export function buildLobby(scene) {
   const marble = canvasTex(512, 512, (g, w, h) => {
     for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
       const dark = (i + j) % 2 === 1;
-      g.fillStyle = dark ? '#23262b' : '#e9e4da'; g.fillRect(i * w / 2, j * h / 2, w / 2, h / 2);
+      g.fillStyle = dark ? '#2b2f7a' : '#f4ecdc'; g.fillRect(i * w / 2, j * h / 2, w / 2, h / 2);
       g.strokeStyle = dark ? 'rgba(255,255,255,.10)' : 'rgba(90,80,70,.22)'; g.lineWidth = 1.5;
       for (let k = 0; k < 6; k++) { g.beginPath(); let x = i * w / 2 + hash(i * 9 + j * 3 + k) * w / 2, y = j * h / 2;
         g.moveTo(x, y); for (let s = 0; s < 8; s++) { x += (hash(k * 13 + s + i) - 0.5) * 40; y += h / 16; g.lineTo(x, y); } g.stroke(); }
@@ -53,10 +53,10 @@ export function buildLobby(scene) {
   rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.04, 6.5); rug.receiveShadow = true; L.add(rug);
 
   // Стены: обои (тёмно-зелёный узор) + деревянные панели
-  const paper = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#1f3b33'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(214,190,120,.16)';
+  const paper = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#17765a'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,214,120,.28)';
     for (const [x, y] of [[64, 64], [192, 192], [192, 64], [64, 192]]) { g.beginPath(); g.ellipse(x, y, 22, 40, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(x, y, 40, 12, 0, 0, Math.PI * 2); g.fill(); } }, [6, 3]);
   const wallM = RIG.material('wall', '#ffffff', { map: paper });
-  const wood = RIG.material('plastic', '#4a2c1a', { roughness: 0.45, clearcoat: 0.5, map: RIG.proceduralTexture('wood', { repeat: [3, 1], base: '#6b4126' }) });
+  const wood = RIG.material('plastic', '#ffffff', { roughness: 0.4, clearcoat: 0.5, map: RIG.proceduralTexture('wood', { repeat: [3, 1], base: '#b0642c' }) });
   // задняя стена с проёмом двери комнаты охраны x∈[4.5, 7.5], высота 7.4
   bx(22.75, H, 0.5, wallM, -6.875, H / 2, -10.25, L); bx(10.75, H, 0.5, wallM, 12.875, H / 2, -10.25, L); bx(3, H - 7.4, 0.5, wallM, 6, 7.4 + (H - 7.4) / 2, -10.25, L);
   // левая стена с проёмом лифта z∈[-3.2, 1.2], высота 7.8
@@ -124,7 +124,7 @@ export function buildLobby(scene) {
   bx(14, 3.2, 1.8, wood, 0, 1.6, 0, desk);
   for (const x of [-6.5, -3.25, 0, 3.25, 6.5]) bx(0.18, 3, 0.1, frameM, x, 1.5, 0.92, desk);
   bx(14, 0.12, 0.1, frameM, 0, 0.35, 0.92, desk);
-  const deskTopM = RIG.material('wet', '#0b0c0f', { roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03 });
+  const deskTopM = RIG.material('wet', '#7a2230', { roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.06 });
   bx(14.6, 0.3, 2.4, deskTopM, 0, 3.35, 0, desk);
   const sign = RIG.createLabel({ w: 4, h: 0.9, bg: '#14110c', color: '#E7C36A', font: 'bold 120px Oswald, Arial', text: 'RECEPTION' });
   sign.position.set(0, 2.2, 0.97); desk.add(sign);
@@ -241,12 +241,12 @@ export function buildLobby(scene) {
   const stairHole = new THREE.Mesh(new THREE.PlaneGeometry(4, 5), new THREE.MeshBasicMaterial({ color: '#030305' })); stairHole.rotation.x = Math.PI / 2; stairHole.position.set(15.8, 12.98, -4.5); L.add(stairHole);
 
   // ── Мебель: кресла, пальмы в кадках, картины
-  const sofaM = RIG.material('fabric', '#6b1a22');
+  const sofaM = RIG.material('fabric', '#b0243a');
   for (const [x, z, ry] of [[-11, 6, Math.PI / 2], [11, 6, -Math.PI / 2]]) {
     const s = new THREE.Group(); s.position.set(x, 0, z); s.rotation.y = ry; L.add(s);
     bx(5, 1.4, 2.2, sofaM, 0, 0.9, 0, s); bx(5, 2, 0.6, sofaM, 0, 2, -0.9, s); bx(0.6, 1.8, 2.2, sofaM, -2.5, 1.4, 0, s); bx(0.6, 1.8, 2.2, sofaM, 2.5, 1.4, 0, s);
   }
-  const potM = brass(), leafM = RIG.material('plastic', '#1e5a2e', { roughness: 0.6 });
+  const potM = brass(), leafM = RIG.material('plastic', '#2aa052', { roughness: 0.45 });
   for (const [x, z] of [[-15.5, 12], [15.5, 12.8], [-15.5, -8], [9, -8.6]]) {
     cyl(0.9, 0.7, 1.6, potM, x, 0.8, z, L, 16);
     for (let i = 0; i < 7; i++) { const lf = bx(0.5, 3.2, 0.12, leafM, x, 2.6, z, L); lf.rotation.set(0.5 * Math.cos(i * 2.1), i * 0.9, 0.5 * Math.sin(i * 2.1)); lf.position.y = 2.8; }
@@ -264,7 +264,7 @@ export function buildLobby(scene) {
   }
   // стул героя за стойкой
   const chair = new THREE.Group(); chair.position.set(0, 0, -5.4); L.add(chair);
-  const chairM = RIG.material('plastic', '#1d1d22', { roughness: 0.5 });
+  const chairM = RIG.material('plastic', '#3a3f9a', { roughness: 0.45 });
   cyl(0.9, 0.9, 0.3, chairM, 0, 1.75, 0, chair); cyl(0.1, 0.1, 1.5, frameM, 0, 0.8, 0, chair, 8); bx(1.8, 2, 0.3, chairM, 0, 3, -0.85, chair);
   const jacketOnChair = bx(1.9, 1.6, 0.35, RIG.material('plastic', '#6b4228', { roughness: 0.4 }), 0, 3.1, -1.05, chair);
 
@@ -298,11 +298,11 @@ export function buildLobby(scene) {
   const winLight = new THREE.SpotLight('#7f98d8', 0, 40, 0.8, 0.8, 1); winLight.position.set(0, 12, 26); winLight.target.position.set(0, 0, 4); L.add(winLight, winLight.target);
 
   function setLights({ chand: k = 0, sconce = k, lamp = 0, amb: a = 0, emergency = 0, win = 0, bulbsOn = k > 0.05 } = {}) {
-    chandSpot.intensity = 120 * k; chandFill.intensity = 40 * k; chandSpot.castShadow = k > 0.05;
+    chandSpot.intensity = 80 * k; chandFill.intensity = 22 * k; chandSpot.castShadow = k > 0.05;
     for (const p of sconceLights) p.intensity = 5 * sconce;
     bulbM.color.set('#ffd9a0').multiplyScalar(bulbsOn ? 0.4 + 2.4 * k : 0.08);
     sconceM.color.set('#ffc985').multiplyScalar(sconce > 0.05 ? 0.4 + 1.9 * sconce : 0.06);
-    lampLight.intensity = 14 * lamp; lampBulb.material.color.set('#ffe2a8').multiplyScalar(lamp > 0.05 ? 3 : 0.1);
+    lampLight.intensity = 9 * lamp; lampBulb.material.color.set('#ffe2a8').multiplyScalar(lamp > 0.05 ? 3 : 0.1);
     amb.intensity = a;
     for (const p of emer) p.intensity = 18 * emergency;
     emerM.color.set('#ff2a1a').multiplyScalar(emergency > 0.05 ? 2.6 : 0.25);
@@ -318,8 +318,8 @@ export function buildLobby(scene) {
 // За задней стеной лобби: x∈[2,11], z∈[-17,-10.4]; дверь лобби (x 4.5–7.5) ведёт сюда.
 export function buildOffice(scene) {
   const O = new THREE.Group(); scene.add(O);
-  const conc = RIG.material('wall', '#ffffff', { map: RIG.proceduralTexture('concrete', { repeat: [3, 2], base: '#8d918f' }) });
-  const fl = new THREE.Mesh(new THREE.PlaneGeometry(9, 7), RIG.material('default', '#ffffff', { map: RIG.proceduralTexture('linoleum', { repeat: [3, 3], base: '#6d6a60' }), roughness: 0.7 }));
+  const conc = RIG.material('wall', '#ffffff', { map: RIG.proceduralTexture('concrete', { repeat: [3, 2], base: '#8a96c8' }) });
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(9, 7), RIG.material('default', '#ffffff', { map: RIG.proceduralTexture('linoleum', { repeat: [3, 3], base: '#7a6ab0' }), roughness: 0.7 }));
   fl.rotation.x = -Math.PI / 2; fl.position.set(6.5, 0.01, -13.7); fl.receiveShadow = true; O.add(fl);
   bx(9.5, 9.4, 0.4, conc, 6.5, 4.7, -17.2, O);       // задняя (мониторы)
   bx(0.4, 9.4, 7, conc, 2, 4.7, -13.7, O);            // левая
@@ -328,7 +328,7 @@ export function buildOffice(scene) {
   // стена со стороны лобби (внутренняя сторона), с проёмом под дверь x∈[4.5,7.5]
   bx(2.5, 9.4, 0.1, conc, 3.25, 4.7, -10.55, O); bx(3.5, 9.4, 0.1, conc, 9.25, 4.7, -10.55, O); bx(3, 2, 0.1, conc, 6, 8.4, -10.55, O);
   // стол и мониторы
-  const deskM = RIG.material('plastic', '#3b3f46', { roughness: 0.6 });
+  const deskM = RIG.material('plastic', '#3e4c9a', { roughness: 0.5 });
   bx(8, 0.3, 2.2, deskM, 6.5, 3, -15.8, O); bx(0.3, 3, 2, deskM, 2.8, 1.5, -15.8, O); bx(0.3, 3, 2, deskM, 10.2, 1.5, -15.8, O);
   const screens = [];
   for (let i = 0; i < 3; i++) {
@@ -376,11 +376,11 @@ export function buildHall(scene) {
   const carpetTex = canvasTex(128, 512, (g, w, h) => { g.fillStyle = '#4a1418'; g.fillRect(0, 0, w, h); g.fillStyle = '#6a2228';
     for (let y = 0; y < h; y += 32) for (let x = (y / 32) % 2 * 16; x < w; x += 32) g.fillRect(x, y, 14, 14); g.fillStyle = '#c8a14a'; g.fillRect(6, 0, 6, h); g.fillRect(w - 12, 0, 6, h); }, [1, 6]);
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(7, 52), RIG.material('fabric', '#ffffff', { map: carpetTex })); fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0.01, -5); fl.receiveShadow = true; Hh.add(fl);
-  const paper = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#5c4a35'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(30,20,10,.18)'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 10, h); }, [10, 2]);
+  const paper = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#8a3a4a'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,200,140,.14)'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 10, h); }, [10, 2]);
   const wallM = RIG.material('wall', '#ffffff', { map: paper });
   bx(0.4, 9, 52, wallM, -3.7, 4.5, -5, Hh); bx(0.4, 9, 52, wallM, 3.7, 4.5, -5, Hh); bx(7.4, 0.4, 52, std('#bdb3a0'), 0, 9.2, -5, Hh, false);
   bx(7.4, 9, 0.4, wallM, 0, 4.5, -31, Hh);
-  const doorM = RIG.material('plastic', '#3a2414', { roughness: 0.5, map: RIG.proceduralTexture('wood', { repeat: [1, 2], base: '#4a2c18' }) });
+  const doorM = RIG.material('plastic', '#3a2414', { roughness: 0.5, map: RIG.proceduralTexture('wood', { repeat: [1, 2], base: '#a0582a' }) });
   const doors = {};
   for (let i = 0; i < 5; i++) for (const side of [-1, 1]) {
     const num = 201 + i * 2 + (side > 0 ? 1 : 0), z = 14 - i * 9;
@@ -405,19 +405,19 @@ export function buildHall(scene) {
 export function buildOutside(scene) {
   const O = new THREE.Group(); scene.add(O);
   // земля: асфальт парковки + трава/лес
-  const asph = RIG.proceduralTexture('asphalt', { repeat: [10, 6], base: '#2c2e33' });
+  const asph = RIG.proceduralTexture('asphalt', { repeat: [10, 6], base: '#3a3f66' });
   const lot = new THREE.Mesh(new THREE.PlaneGeometry(120, 60), RIG.material('wet', '#ffffff', { map: asph, roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.2 }));
   lot.rotation.x = -Math.PI / 2; lot.position.set(0, 0, 44); lot.receiveShadow = true; O.add(lot);
   const puddles = FX.createReflectiveFloor(THREE, { width: 120, depth: 60, resolution: [768, 432], blur: 3, strength: 0.75, mask: FX.puddleMask(THREE, { count: 14 }), maskRepeat: [3, 2] });
   puddles.position.set(0, 0.03, 44); O.add(puddles);
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), std('#121a12', { roughness: 0.95 })); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.02; O.add(grass);
   // трасса z∈[74,86]
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(900, 12), RIG.material('wet', '#ffffff', { map: RIG.proceduralTexture('asphalt', { repeat: [80, 1], base: '#25272b' }), roughness: 0.4 }));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(900, 12), RIG.material('wet', '#ffffff', { map: RIG.proceduralTexture('asphalt', { repeat: [80, 1], base: '#34385e' }), roughness: 0.4 }));
   road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, 80); road.receiveShadow = true; O.add(road);
   for (let x = -440; x < 440; x += 8) bx(4, 0.03, 0.3, std('#d8c66a', { roughness: 0.6 }), x, 0.04, 80, O, false);
   // фасад: нижний этаж — стена лобби (её делает buildLobby); крылья и верхние этажи — сплошной корпус
-  const brick = RIG.material('wall', '#ffffff', { map: RIG.proceduralTexture('brick', { repeat: [14, 10], base: '#6a3626' }) });
-  const brickW = RIG.material('wall', '#ffffff', { map: RIG.proceduralTexture('brick', { repeat: [5, 3], base: '#6a3626' }) });
+  const brick = RIG.material('wall', '#ffffff', { map: RIG.proceduralTexture('brick', { repeat: [14, 10], base: '#7c3a2e' }) });
+  const brickW = RIG.material('wall', '#ffffff', { map: RIG.proceduralTexture('brick', { repeat: [5, 3], base: '#7c3a2e' }) });
   // этажи 2–5 над лобби (y 13…46); в корпусе — проём под последнее окно 4-го этажа (x 31.5…36.5, y 30.4…35.6)
   bx(71.5, 33, 27, brick, -4.25, 29.5, 1, O); bx(8.5, 17.4, 27, brick, 35.75, 21.7, 1, O); bx(8.5, 10.4, 27, brick, 35.75, 40.8, 1, O); bx(3.5, 5.2, 27, brick, 38.25, 33, 1, O);
   bx(15.4, 13, 27, brickW, -32.3, 6.5, 1, O); bx(21.4, 13, 27, brickW, 29.3, 6.5, 1, O);   // крылья 1-го этажа
@@ -428,8 +428,8 @@ export function buildOutside(scene) {
   bx(8, 3, 0.3, brickW, -10, 11.5, 14.6, O); bx(8, 3, 0.3, brickW, 10, 11.5, 14.6, O); bx(6, 4.5, 0.3, brickW, 0, 10.75, 14.6, O);
   bx(82, 0.8, 1, trimM, 0, 13.2, 14.9, O); bx(84, 1.6, 2, trimM, 0, 46.6, 14.2, O);
   // окна верхних этажей: ряды y = 17, 25, 33(4-й), 41; столбцы x = -34…34 шаг 8.5
-  const winM = new THREE.MeshStandardMaterial({ color: '#0b0f1a', roughness: 0.1, metalness: 0.4 });
-  const plankM = RIG.material('wall', '#ffffff', { map: RIG.proceduralTexture('wood', { repeat: [1, 1], base: '#5a4430' }) });
+  const winM = new THREE.MeshStandardMaterial({ color: '#2a3c8a', roughness: 0.1, metalness: 0.3, emissive: '#1a2a6a', emissiveIntensity: 0.35 });
+  const plankM = RIG.material('wall', '#ffffff', { map: RIG.proceduralTexture('wood', { repeat: [1, 1], base: '#9a6a3a' }) });
   const windows4 = []; let lastWin = null;
   for (const [fi, y] of [[2, 17], [3, 25], [4, 33], [5, 41]]) for (let c = 0; c < 9; c++) {
     const x = -34 + c * 8.5;
@@ -447,7 +447,7 @@ export function buildOutside(scene) {
   }
   // последнее окно справа на 4-м: комната за стеклом + штора
   const room = new THREE.Group(); room.position.set(lastWin.x, lastWin.y - 2.6, 14.5); O.add(room);
-  const roomWall = RIG.material('wall', '#ffffff', { map: RIG.proceduralTexture('concrete', { repeat: [2, 2], base: '#7a6a58' }) });
+  const roomWall = RIG.material('wall', '#ffffff', { map: RIG.proceduralTexture('concrete', { repeat: [2, 2], base: '#c8a070' }) });
   bx(5, 0.2, 5, std('#3a2a1e'), 0, 0, -2.5, room); bx(5, 5.2, 0.2, roomWall, 0, 2.6, -5, room); bx(5, 0.2, 5, roomWall, 0, 5.2, -2.5, room, false);
   bx(0.2, 5.2, 5, roomWall, -2.5, 2.6, -2.5, room); bx(0.2, 5.2, 5, roomWall, 2.5, 2.6, -2.5, room);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), glow('#ffd9a0', 2)); bulb.position.set(0, 4.7, -2.5); room.add(bulb);
@@ -481,7 +481,7 @@ export function buildOutside(scene) {
   const posts = [];
   for (const x of [-60, -20, 40, 80]) { const p = RIG.createLampPost({ height: 11, intensity: 90 }); p.setOn(0); p.position.set(x, 0, 73); O.add(p); posts.push(p); }
   // сосны
-  const pineM = RIG.material('plastic', '#10261a', { roughness: 0.8 }), trunkM = std('#2a1c12');
+  const pineM = RIG.material('plastic', '#1f7a45', { roughness: 0.6 }), trunkM = std('#7a4a2a');
   const pines = new THREE.Group(); O.add(pines);
   for (let i = 0; i < 70; i++) {
     const side = i % 2 ? 1 : -1, x = (hash(i) - 0.5) * 300, z = 94 + hash(i + 0.3) * 60;
@@ -503,14 +503,14 @@ export function buildOutside(scene) {
 // ═════════════════════════ ОБОЧИНА (предыстория) ═════════════════════════
 export function buildRoadside(scene) {
   const R = new THREE.Group(); R.position.set(-300, 0, 0); scene.add(R);
-  const g = new THREE.Mesh(new THREE.PlaneGeometry(200, 60), RIG.material('wet', '#ffffff', { map: RIG.proceduralTexture('asphalt', { repeat: [20, 6], base: '#232529' }), roughness: 0.35 }));
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(200, 60), RIG.material('wet', '#ffffff', { map: RIG.proceduralTexture('asphalt', { repeat: [20, 6], base: '#34385e' }), roughness: 0.35 }));
   g.rotation.x = -Math.PI / 2; g.position.set(0, 0.01, 80); g.receiveShadow = true; R.add(g);
   for (let x = -100; x < 100; x += 8) bx(4, 0.03, 0.3, std('#d8c66a'), x, 0.04, 80, R, false);
   const lamp = RIG.createLampPost({ height: 11, intensity: 90 }); lamp.setOn(0); lamp.position.set(7, 0, 87); lamp.rotation.y = Math.PI; R.add(lamp);
   const lampLight = new THREE.SpotLight('#ffcf8a', 0, 30, 0.7, 0.6, 1.3); lampLight.position.set(-300 + 5.2, 10.4, 87); lampLight.target.position.set(-300 + 1, 0, 80);
   lampLight.castShadow = true; lampLight.shadow.mapSize.set(1024, 1024); scene.add(lampLight, lampLight.target);
   const sky = new THREE.HemisphereLight('#2a3a66', '#0a0c10', 0); R.add(sky);
-  const pineM = RIG.material('plastic', '#10261a', { roughness: 0.8 });
+  const pineM = RIG.material('plastic', '#1f7a45', { roughness: 0.6 });
   for (let i = 0; i < 24; i++) { const x = (hash(i + 5) - 0.5) * 160, z = 96 + hash(i + 2) * 40, h = 16 + hash(i) * 10;
     for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(4.5 - k * 1.2, h * 0.45, 8), pineM); c.position.set(x, 3 + k * h * 0.22 + h * 0.2, z); R.add(c); } }
   const smoke = FX.createSparkles(THREE, { count: 70, scale: [3, 6, 3], size: 4, speed: 1.2, opacity: 0.35, color: '#c8c8c8', height: 1080 });

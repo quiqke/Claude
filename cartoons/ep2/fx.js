@@ -23,7 +23,7 @@ const FRAG = `
 precision highp float;
 uniform sampler2D tDiffuse, tBloom, tAO, tDepth;
 uniform vec2 uRes; uniform float uSeed, uGrain, uVig, uVigOff, uCctv, uGlitch, uCA, uSepia, uBW, uWhip, uNoSig, uExposure, uBloom, uTemp, uSat, uAO;
-uniform float uDof, uFocus, uNear, uFar, uDebugAO; uniform vec3 uLift;
+uniform float uDof, uFocus, uNear, uFar, uDebugAO, uBright, uContrast; uniform vec3 uLift;
 varying vec2 vUv;
 float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -101,6 +101,7 @@ void main() {
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) col = vec3(0.0);
   }
   col = srgb(clamp(col, 0.0, 1.0));   // дальше — в экранном пространстве
+  col = clamp((col - 0.5) * (1.0 + uContrast) + 0.5 + uBright, 0.0, 1.0);   // BrightnessContrast
   // ── зерно (на кадр новое)
   float n = h2(floor(gl_FragCoord.xy) + vec2(uSeed * 17.0, uSeed * 31.0)) - 0.5;
   col += n * (uGrain + 0.08 * uCctv + 0.05 * uGlitch);
@@ -155,7 +156,7 @@ export function createPost(THREE, renderer, W, H, { samples = 4, ao = true, aoSc
     uniforms: Object.fromEntries(Object.entries({ tDiffuse: rt.texture, tBloom: mips[0].texture, tAO: blank, tDepth: rt.depthTexture,
       uRes: new THREE.Vector2(W, H), uSeed: 0, uGrain: 0.035, uVig: 0.6, uVigOff: 0.2,
       uCctv: 0, uGlitch: 0, uCA: 0, uSepia: 0, uBW: 0, uWhip: 0, uNoSig: 0, uExposure: 1, uBloom: 0, uTemp: 0, uSat: 1, uAO: 0,
-      uDof: 0, uFocus: 10, uNear: 0.1, uFar: 500, uDebugAO: 0, uLift: new THREE.Vector3(0.0025, 0.0035, 0.007) }).map(([k, v]) => [k, { value: v }])),
+      uDof: 0, uFocus: 10, uNear: 0.1, uFar: 500, uDebugAO: 0, uBright: 0, uContrast: 0, uLift: new THREE.Vector3(0.0025, 0.0035, 0.007) }).map(([k, v]) => [k, { value: v }])),
   });
   const down = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: DOWN_FRAG, depthTest: false, depthWrite: false, toneMapped: false,
     uniforms: { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uThr: { value: bloomThreshold }, uFirst: { value: 0 } } });
@@ -175,7 +176,7 @@ export function createPost(THREE, renderer, W, H, { samples = 4, ao = true, aoSc
     U.uCctv.value = p.cctv || 0; U.uGlitch.value = p.glitch || 0; U.uCA.value = p.ca || 0;
     U.uSepia.value = p.sepia || 0; U.uBW.value = p.bw || 0; U.uWhip.value = p.whip || 0;
     U.uNoSig.value = p.noSignal || 0; U.uExposure.value = p.exposure ?? 1;
-    U.uBloom.value = p.bloom ?? 0.8; U.uTemp.value = p.temp || 0; U.uSat.value = p.sat ?? 1;
+    U.uBright.value = p.brightness || 0; U.uContrast.value = p.contrast || 0; U.uBloom.value = p.bloom ?? 0.8; U.uTemp.value = p.temp || 0; U.uSat.value = p.sat ?? 1;
     U.uDebugAO.value = p.aoDebug ? 1 : 0; U.uDof.value = p.dof || 0; U.uFocus.value = p.focus ?? 10; U.uNear.value = camera.near; U.uFar.value = camera.far;
     if (p.lift) U.uLift.value.set(p.lift[0], p.lift[1], p.lift[2]); else U.uLift.value.set(0.0025, 0.0035, 0.007);
     const aoK = ao ? (p.ao ?? 1.5) : 0;

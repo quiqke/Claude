@@ -27,12 +27,20 @@ export async function init({ THREE, scene, camera, renderer, cine }) {
   const back = FX.createBacklight(THREE, scene, { color: '#d8e6ff', intensity: 160, distance: 10 });
 
   // ── Персонажи (оригинальные блочные, без ников)
-  const hero = RIG.createR6Character({ skin: '#F5CD30', shirt: '#4a5568', pants: '#2b3445', face: 'neutral', hat: 'hair', hatColor: '#4a2f1c', jacket: '#8a5a32', height: 1.2 });
-  const manager = RIG.createR6Character({ skin: '#E6D3C0', shirt: '#cfcfcf', pants: '#2a2a30', face: 'tired', hat: 'hair', hatColor: '#6b6b6b', coat: '#3a3530', height: 1.26 });
-  const suit = RIG.createR6Character({ skin: '#E8D2B5', shirt: '#e6e6e6', pants: '#5f646b', face: 'neutral', hat: 'hair', hatColor: '#2a2420', jacket: '#6e737a', height: 1.25 });
+  const hero = RIG.createR6Character({ skin: '#F2C230', shirt: '#2f7fe0', pants: '#2b3d8f', face: 'neutral', hat: 'hair', hatColor: '#6a3a1c', jacket: '#e07a2a', height: 1.2 });
+  const manager = RIG.createR6Character({ skin: '#E9B98C', shirt: '#f2f2f2', pants: '#2c3474', face: 'tired', hat: 'hair', hatColor: '#8a8f9a', coat: '#8c2a3e', height: 1.26 });
+  const suit = RIG.createR6Character({ skin: '#F0D2B0', shirt: '#ffffff', pants: '#7d8794', face: 'neutral', hat: 'hair', hatColor: '#3a2a22', jacket: '#8e98a6', height: 1.25 });
   manager.group.userData.keyMul = 0.35; suit.group.userData.keyMul = 0.5;
+  // яркий стиль: чистый стилизованный пластик (roughness 0.35–0.45, metalness 0.05) у всех персонажей
+  for (const ch of [hero, manager, suit]) ch.group.traverse(o => { if (o.isMesh && o.material && o.material.roughness !== undefined && !o.material.map) {
+    o.material = o.material.clone(); o.material.roughness = Math.min(0.45, Math.max(0.35, o.material.roughness)); o.material.metalness = 0.05; } });
+  // Face Fill + Rim на каждом персонаже: свет всегда «в эфире» (смена числа источников = перекомпиляция шейдеров)
+  const charLights = [hero, manager, suit].map(ch => {
+    const fill = new THREE.PointLight('#ffe2bf', 0, 11, 1.5), rim = new THREE.PointLight('#cfe0ff', 0, 12, 1.4);
+    scene.add(fill, rim); return { ch, fill, rim };
+  });
   // мокрый костюм: глянец
-  suit.group.traverse(o => { if (o.isMesh && o.material && o.material.clearcoat !== undefined && o !== suit.head) { o.material = o.material.clone(); o.material.clearcoat = 1; o.material.clearcoatRoughness = 0.05; o.material.roughness = 0.2; } });
+  suit.group.traverse(o => { if (o.isMesh && o.material && o.material.clearcoat !== undefined && o !== suit.head) { o.material = o.material.clone(); o.material.clearcoat = 0.8; o.material.clearcoatRoughness = 0.12; o.material.roughness = 0.35; } });
   // «оно» в лифте: бесконечно длинные чёрные ноги + сгорбленный силуэт
   const creature = new THREE.Group(); scene.add(creature);
   const blackM = new THREE.MeshPhysicalMaterial({ color: '#050507', roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 });
@@ -98,6 +106,11 @@ export async function init({ THREE, scene, camera, renderer, cine }) {
   const setHTML = (el, html) => { if (cache.get(el) !== html) { el.innerHTML = html; cache.set(el, html); } };
   const show = (el, on) => { const c = on ? '' : 'hidden'; if (cache.get(el.id + ':v') !== c) { el.classList.toggle('hidden', !on); cache.set(el.id + ':v', c); } };
 
+  // яркий стиль: сочнее все материалы, без чистого чёрного (глубокие цветные тени вместо провалов)
+  { const seen = new Set(), hsl = {};
+    scene.traverse(o => { const ms = o.isMesh ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of ms) { if (!m || seen.has(m) || !m.color || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) continue; seen.add(m);
+        m.color.getHSL(hsl); if (hsl.s > 0.05) hsl.s = Math.min(1, hsl.s * 1.12 + 0.03); if (hsl.l < 0.09) hsl.l = 0.09; if (hsl.l > 0.86) hsl.l = 0.86; m.color.setHSL(hsl.h, hsl.s, hsl.l); } }); }
   const ctx = { THREE, scene, camera, renderer, rig, back, lobby, office, hall, out, road, atmo, hero, manager, suit, creature, cArms, cTorso, cast,
     heroPhone, heroPhoneScr, binderHand, keysHand, receiverHand, coffee, envelope, bill100, key404, key404Big, key404Desk, heroCar, mgrCar, brokenCar,
     FX, seg, place, shot, shots, ui, setHTML, show, subs, tracks };
@@ -145,6 +158,18 @@ export async function init({ THREE, scene, camera, renderer, cine }) {
     // мир (свет, двери, реквизит, настроение)
     S.world(tw, { camera, look });
     if (sh.hide) for (const h of sh.hide) (h.group || h).visible = false;
+    { const cp = camera.position, hp = new THREE.Vector3(), d = new THREE.Vector3();
+      const ls = S.charLight ? S.charLight(tw, sh) : { fill: 7, rim: 14, fillColor: '#ffe2bf', rimColor: '#cfe0ff' };
+      for (const { ch, fill, rim } of charLights) {
+        const on = ch.group.visible && !(sh.cctv);
+        ch.group.getWorldPosition(hp); hp.y += 4.6 * ch.group.scale.y;
+        d.set(cp.x - hp.x, 0, cp.z - hp.z); const dist = d.length(); d.normalize();
+        const near = dist < 40 ? 1 : 0;   // далеко от камеры — не нужен
+        fill.position.set(hp.x + d.x * 3.2 - d.z * 1.2, hp.y + 1.0, hp.z + d.z * 3.2 + d.x * 1.2);
+        rim.position.set(hp.x - d.x * 2.6 + d.z * 1.4, hp.y + 2.4, hp.z - d.z * 2.6 - d.x * 1.4);
+        fill.intensity = on ? ls.fill * near : 0; rim.intensity = on ? ls.rim * near : 0;
+        fill.color.set(ls.fillColor); rim.color.set(ls.rimColor);
+      } }
     // ключевой на объекте плана: точка фокуса (голова персонажа / точка / взгляд), сбоку-сверху от камеры
     const fk = S.faceKey ? S.faceKey(tw, sh) : null;
     if (fk && fk.k > 0) {
@@ -154,7 +179,7 @@ export async function init({ THREE, scene, camera, renderer, cine }) {
       const dir = camera.position.clone().sub(fp); const d = dir.length(); dir.normalize();
       const side = new THREE.Vector3(dir.z, 0, -dir.x).normalize();
       faceKey.position.copy(fp).addScaledVector(dir, Math.min(4.5, d * 0.65)).addScaledVector(side, 2.2).add(new THREE.Vector3(0, 2.2, 0));
-      faceKey.intensity = fk.k * (sh.fk ?? 1) * ((f && f.group && f.group.userData.keyMul) || 1); faceKey.color.set(fk.color || '#ffe6c8'); faceKey.visible = true;
+      faceKey.intensity = 0.45 * fk.k * Math.min(1, sh.fk ?? 1) * ((f && f.group && f.group.userData.keyMul) || 1); faceKey.color.set(fk.color || '#ffe6c8'); faceKey.visible = true;
     } else faceKey.visible = false;
     // слои
     const cur = subs.find(s => t >= s.t0 && t < s.t1);
@@ -162,6 +187,16 @@ export async function init({ THREE, scene, camera, renderer, cine }) {
     setHTML(ui.subs, cur && !muted ? (S.colorSubs ? S.colorSubs(cur.text) : cur.text) : '');
     S.overlay(t);
   }
-  const fx = (t) => { const o = { t, focus, dof: curShot && curShot.dof != null ? curShot.dof : 0.55, ...(S.fx ? S.fx(t, curShot) : {}) }; if (curShot && curShot.exp) o.exposure = (o.exposure || 1) * curShot.exp; return o; };
+  const fx = (t) => { const o = { t, focus, dof: curShot && curShot.dof != null ? curShot.dof : 0.55, ...(S.fx ? S.fx(t, curShot) : {}) }; if (curShot && curShot.exp && curShot.exp < 1) o.exposure = (o.exposure || 1) * curShot.exp;   // подсветка «тёмных» шотов больше не нужна
+    // яркий сочный стиль: экспозиция 1.45, HueSaturation +0.18, BrightnessContrast 0.05/0.08, слабые виньетка/AO, bloom без «мыла»
+    o.exposure = (o.exposure ?? 1) * 1.45;
+    o.sat = 1.18 * Math.max(1, o.sat ?? 1);
+    o.temp = Math.max(-0.15, Math.min(0.3, o.temp ?? 0));
+    o.brightness = 0.05; o.contrast = 0.08;
+    o.vignette = Math.min(o.vignette ?? 0.15, 0.15);
+    o.ao = 0.45; o.bloom = 0.3;
+    o.lift = [0.008, 0.009, 0.018];
+    o.dof = Math.min(o.dof ?? 0, 0.35);
+    return o; };
   return { duration: S.duration, sfx: S.sfx, update, fx };
 }
