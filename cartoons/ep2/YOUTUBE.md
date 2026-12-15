@@ -1,6 +1,6 @@
 # «The Pinewood Hotel — 3 Rules» — публикация
 
-**Файл:** `renders/pinewood-hotel.mp4` (1920×1080, 24 fps, ~10:52) · **Обложка:** `thumb/thumbnail.jpg` (1280×720) · **Субтитры:** `subs.srt` (EN)
+**Файл:** `renders/pinewood-hotel.mp4` (1920×1080, 24 fps, 10:52; сжатая копия `renders/pinewood-hotel-sm.mp4`) · **Обложка:** `thumb/thumbnail.jpg` (1280×720) · **Субтитры:** `subs.srt` (EN)
 
 ## Title (options)
 1. I Got Paid $1,000 To Work One Night At An Empty Hotel. There Were 3 Rules…
