@@ -17,6 +17,8 @@ export type RigProps = {
   wave?: { from: number; to: number };            // помахать правой рукой
   breath?: number;                                // сила дыхания (1 = норма, 1.6 = после бега/страх)
   seed?: number;                                  // сдвиг фазы дыхания, чтобы персонажи не дышали синхронно
+  walk?: number;                                  // 0…1 — сила шага (ноги/руки маятником), скорость 2 шага/с
+  scale?: number;
 };
 
 const R = 0.04, S = 4;   // RoundedBox radius / smoothness — по стандарту
@@ -38,8 +40,9 @@ function drawFace(g: CanvasRenderingContext2D, e: Emotion) {
   g.stroke();
 }
 
-export function BlockyRig({ position = [0, 0, 0], rotationY = 0, skin = '#f2c46d', shirt = '#2f8f83', pants = '#30343f', hair = '#4a2f1c',
-  emotions = [{ at: 0, e: 'neutral' }], look = [], wave, breath = 1, seed = 0 }: RigProps) {
+// Цвета по умолчанию — палитра Vibrant (золотая кожа, Sky Blue, индиго); свои аватары, не чужие
+export function BlockyRig({ position = [0, 0, 0], rotationY = 0, skin = '#F7C948', shirt = '#2D9CDB', pants = '#2B2F7A', hair = '#6A3A1C',
+  emotions = [{ at: 0, e: 'neutral' }], look = [], wave, breath = 1, seed = 0, walk = 0, scale = 1 }: RigProps) {
   const frame = useCurrentFrame(); const { fps } = useVideoConfig();
   const t = frame / fps;
 
@@ -63,21 +66,27 @@ export function BlockyRig({ position = [0, 0, 0], rotationY = 0, skin = '#f2c46d
   const waving = wave && frame >= wave.from && frame < wave.to;
   const raise = wave ? springKeys(frame, fps, [{ at: 0, v: 0 }, { at: wave.from, v: 1 }, { at: wave.to, v: 0 }], SPRING.pop) : 0;
   const swing = waving ? Math.sin(t * 12) * 0.35 : 0;
+  // ── шаг: маятник ног и рук + лёгкий подскок
+  const st = Math.sin(t * 2 * Math.PI * 2) * 0.6 * walk, bob = Math.abs(Math.cos(t * 2 * Math.PI * 2)) * 0.12 * walk;
 
   return (
-    <group position={position} rotation={[0, rotationY, 0]}>
-      {/* ноги */}
-      <RoundedBox args={[0.98, 2, 1]} radius={R} smoothness={S} position={[-0.5, 1, 0]} castShadow receiveShadow><Plastic color={pants} /></RoundedBox>
-      <RoundedBox args={[0.98, 2, 1]} radius={R} smoothness={S} position={[0.5, 1, 0]} castShadow receiveShadow><Plastic color={pants} /></RoundedBox>
+    <group position={position} rotation={[0, rotationY, 0]} scale={scale}><group position={[0, bob, 0]}>
+      {/* ноги: пивот в бедре */}
+      <group position={[-0.5, 2, 0]} rotation={[st, 0, 0]}>
+        <RoundedBox args={[0.98, 2, 1]} radius={R} smoothness={S} position={[0, -1, 0]} castShadow receiveShadow><Plastic color={pants} /></RoundedBox>
+      </group>
+      <group position={[0.5, 2, 0]} rotation={[-st, 0, 0]}>
+        <RoundedBox args={[0.98, 2, 1]} radius={R} smoothness={S} position={[0, -1, 0]} castShadow receiveShadow><Plastic color={pants} /></RoundedBox>
+      </group>
       {/* торс: дыхание масштабом от таза */}
       <group position={[0, 2, 0]} scale={[1, chest, 1 + 0.6 * (chest - 1)]}>
         <RoundedBox args={[2, 2, 1]} radius={R} smoothness={S} position={[0, 1, 0]} castShadow receiveShadow><Plastic color={shirt} /></RoundedBox>
       </group>
       {/* руки: пивот в плече */}
-      <group position={[-1.5, 3.8 + lift, 0]} rotation={[0, 0, -armOut]}>
+      <group position={[-1.5, 3.8 + lift, 0]} rotation={[-st * 0.8, 0, -armOut]}>
         <RoundedBox args={[0.98, 2, 1]} radius={R} smoothness={S} position={[0, -0.8, 0]} castShadow receiveShadow><Plastic color={skin} /></RoundedBox>
       </group>
-      <group position={[1.5, 3.8 + lift, 0]} rotation={[0, 0, armOut + raise * (2.6 + swing)]}>
+      <group position={[1.5, 3.8 + lift, 0]} rotation={[st * 0.8 * (1 - raise), 0, armOut + raise * (2.6 + swing)]}>
         <RoundedBox args={[0.98, 2, 1]} radius={R} smoothness={S} position={[0, -0.8, 0]} castShadow receiveShadow><Plastic color={skin} /></RoundedBox>
       </group>
       {/* голова */}
@@ -86,6 +95,6 @@ export function BlockyRig({ position = [0, 0, 0], rotationY = 0, skin = '#f2c46d
         <RoundedBox args={[1.3, 0.35, 1.3]} radius={0.1} smoothness={S} position={[0, 1.22, -0.03]} castShadow><Plastic color={hair} clearcoat={0.4} /></RoundedBox>
         <mesh position={[0, 0.58, 0.605]}><planeGeometry args={[1.0, 1.0]} /><meshStandardMaterial map={tex} transparent alphaTest={0.05} roughness={0.5} polygonOffset polygonOffsetFactor={-2} /></mesh>
       </group>
-    </group>
+    </group></group>
   );
 }

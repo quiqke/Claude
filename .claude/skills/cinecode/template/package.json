@@ -4,10 +4,14 @@
   "type": "module",
   "scripts": {
     "studio": "remotion studio src/index.ts",
-    "still": "remotion still src/index.ts RobloxScene out/still.png --frame=60 --browser-executable=/opt/pw-browsers/chromium --gl=swiftshader",
-    "render": "remotion render src/index.ts RobloxScene out/video.mp4 --gl=swiftshader"
+    "still": "remotion still src/index.ts VibrantDemo out/still.jpg --frame=380 --browser-executable=/opt/pw-browsers/chromium_headless_shell --gl=swiftshader",
+    "still:noir": "remotion still src/index.ts RobloxScene out/still-noir.png --frame=60 --browser-executable=/opt/pw-browsers/chromium_headless_shell --gl=swiftshader",
+    "render": "remotion render src/index.ts VibrantDemo out/vibrant-demo.mp4 --browser-executable=/opt/pw-browsers/chromium_headless_shell --gl=swiftshader --concurrency=4",
+    "render:chunks": "bash scripts/render-chunks.sh VibrantDemo 900 4 out/vibrant-demo.mp4"
   },
   "dependencies": {
+    "@fontsource/montserrat": "^5.3.1",
+    "@fontsource/rubik": "^5.3.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.2",

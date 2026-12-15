@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { SoftShadows, Environment, Lightformer } from '@react-three/drei';
 import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { STYLES, StyleName, DEFAULT_STYLE } from './style';
 
 // ── мягкие тени: SoftShadows один раз на сцену; у Canvas должно быть shadows
 export const CinematicShadows = ({ size = 25, samples = 16 }: { size?: number; samples?: number }) => (
@@ -126,5 +127,50 @@ export function Precipitation({ kind = 'rain', count = 1500, area = [30, 16, 30]
       {kind === 'rain' ? <boxGeometry args={[0.02, 0.6, 0.02]} /> : <sphereGeometry args={[0.05, 6, 4]} />}
       <meshBasicMaterial color={kind === 'rain' ? '#b8c8e8' : '#ffffff'} transparent opacity={opacity} depthWrite={false} />
     </instancedMesh>
+  );
+}
+
+// ── базовый свет стиля: hemisphere (заполняющий, без чёрных провалов) + тёплый directional с мягкими тенями + фон
+
+export function CinematicLights({ style = DEFAULT_STYLE, night = false, target = [0, 2, 0] as [number, number, number], shadowBox = 18 }:
+  { style?: StyleName; night?: boolean; target?: [number, number, number]; shadowBox?: number }) {
+  const S = STYLES[style];
+  const scene = useThree(s => s.scene);
+  const keyRef = useRef<THREE.DirectionalLight>(null);
+  useLayoutEffect(() => {
+    scene.background = new THREE.Color(night ? S.background.night : S.background.day);
+    if (!S.fog) scene.fog = null;
+    const k = keyRef.current; if (k) { k.target.position.set(...target); k.target.updateMatrixWorld(); }
+  });
+  const kp = S.key.position;
+  return (
+    <>
+      <hemisphereLight args={[S.hemi.sky, S.hemi.ground, S.hemi.intensity]} />
+      <directionalLight ref={keyRef} color={S.key.color} intensity={S.key.intensity} position={[target[0] + kp[0], target[1] + kp[1], target[2] + kp[2]]}
+        castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.02}
+        shadow-camera-left={-shadowBox} shadow-camera-right={shadowBox} shadow-camera-top={shadowBox} shadow-camera-bottom={-shadowBox} shadow-camera-near={0.5} shadow-camera-far={80} />
+    </>
+  );
+}
+
+// ── обязательный Face Fill + цветной Rim на КАЖДОМ герое в кадре. heads — позиции голов, camera — позиция камеры
+// (той же, что в кадре): заполняющий ставится между камерой и лицом, контровой — за головой напротив камеры.
+export function HeroLights({ heads, camera, style = DEFAULT_STYLE, rimColor }:
+  { heads: [number, number, number][]; camera: [number, number, number]; style?: StyleName; rimColor?: string }) {
+  const S = STYLES[style];
+  return (
+    <>
+      {heads.map((h, i) => {
+        const dx = camera[0] - h[0], dz = camera[2] - h[2], n = Math.hypot(dx, dz) || 1, x = dx / n, z = dz / n;
+        return (
+          <group key={i}>
+            <pointLight color={S.faceFill.color} intensity={S.faceFill.intensity} distance={10} decay={1.5}
+              position={[h[0] + x * 3 - z * 1.1, h[1] + 0.9, h[2] + z * 3 + x * 1.1]} />
+            <pointLight color={rimColor ?? S.rim.color} intensity={S.rim.intensity} distance={10} decay={1.4}
+              position={[h[0] - x * 2.6 + z * 1.4, h[1] + 2.2, h[2] - z * 2.6 - x * 1.4]} />
+          </group>
+        );
+      })}
+    </>
   );
 }

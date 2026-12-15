@@ -1,4 +1,5 @@
-// Тестовая сцена шаблона: ночная комната — неон, лампа с объёмным конусом, мокрый отражающий пол,
+// Пример пресета NOIR (тёмный «кино-нуар», только по запросу; стиль по умолчанию — Vibrant, см. VibrantDemo.tsx):
+// ночная комната — неон, лампа с объёмным конусом, мокрый отражающий пол,
 // персонаж с дыханием, пыль, дождь за окном. Все параметры кадра — функции от useCurrentFrame().
 import React from 'react';
 import * as THREE from 'three';
@@ -83,7 +84,7 @@ export const RobloxScene: React.FC<{ quality?: 'draft' | 'final' }> = ({ quality
         gl={{ toneMapping: THREE.NoToneMapping, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }}>
         <CameraRig />
         <World />
-        <CinematicEffects director={D} quality={quality} />
+        <CinematicEffects director={D} quality={quality} style="noir" />
       </ThreeCanvas>
       <div style={{ position: 'absolute', left: 60, top: 50, color: '#fff', font: '700 44px sans-serif', opacity: hud, textShadow: '0 4px 12px #000' }}>RULE 1 / 3</div>
     </AbsoluteFill>
