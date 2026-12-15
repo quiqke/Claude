@@ -1,0 +1,27 @@
+{
+  "name": "cinecode-roblox-template",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "still": "remotion still src/index.ts RobloxScene out/still.png --frame=60 --browser-executable=/opt/pw-browsers/chromium --gl=swiftshader",
+    "render": "remotion render src/index.ts RobloxScene out/video.mp4 --gl=swiftshader"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "@remotion/cli": "^4.0.550",
+    "@remotion/three": "^4.0.550",
+    "postprocessing": "^6.39.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.550",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2"
+  }
+}

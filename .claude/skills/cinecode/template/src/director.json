@@ -1,0 +1,10 @@
+{
+  "fade": 18,
+  "moods": [
+    { "from": 0, "mood": "calm" },
+    { "from": 70, "mood": "tension" },
+    { "from": 120, "mood": "climax" }
+  ],
+  "glitch": [ { "from": 118, "to": 126, "amount": 1 } ],
+  "dof": [ { "from": 40, "to": 90, "focusDistance": 7, "focalLength": 0.03, "bokehScale": 3 } ]
+}

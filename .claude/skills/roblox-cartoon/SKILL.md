@@ -90,6 +90,8 @@ cp .claude/skills/roblox-cartoon/templates/{scene.html,roblox_rig.js,fx.js,rende
 
 ## 2.2 Киношная графика по умолчанию (стек)
 
+> Та же графика на **React Three Fiber + Remotion** (`<CinematicEffects />`, drei `RoundedBox`/`SoftShadows`/`Environment`/`MeshReflectorMaterial`, `spring()`) — скилл **cinecode** (`.claude/skills/cinecode`, шаблон проверен рендером `remotion still`). Для длинных роликов под озвучку остаётся этот пайплайн.
+
 Стек: **Three.js r170 (чистый, без React/R3F) + Playwright + FFmpeg**, рендер через `render.mjs` (не Remotion): кадр — функция от `t`,
 `--jobs N` склеивается бесшовно. Всё ниже включается одной строкой и уже стоит в `templates/scene.html`:
 ```js
